@@ -59,7 +59,10 @@ const KPI_GROUPS = [
 function Delta({ cur, prev, better }: { cur: number; prev: number; better: Better }) {
   if (!Number.isFinite(cur) || !Number.isFinite(prev) || prev === 0) return null;
   const change = (cur - prev) / Math.abs(prev);
-  if (Math.abs(change) < 0.03) return <span className="text-foreground-muted">≈</span>;
+  if (Math.abs(change) < 0.03) {
+    const p = Math.round(change * 1000) / 10;
+    return <span className="text-foreground-muted">{p > 0 ? "+" : ""}{p}%</span>;
+  }
   const good = better === "up" ? change > 0 : change < 0;
   return (
     <span className={good ? "text-emerald-400" : "text-rose-400"}>
