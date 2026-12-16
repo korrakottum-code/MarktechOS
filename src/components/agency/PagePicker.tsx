@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Check, ChevronDown, Eye, EyeOff, Layers, Search } from "lucide-react";
 import { useAuthSession } from "@/lib/use-auth-session";
@@ -27,7 +27,17 @@ export default function PagePicker() {
   const boxRef = useRef<HTMLDivElement>(null);
 
   const urlPages = searchParams.get("pages") ?? "";
-  const selected = useMemo(() => new Set(urlPages ? urlPages.split(",") : []), [urlPages]);
+  // Clicks update this local copy at once; the URL follows. Reading the
+  // selection only from the URL lost ticks when several boxes were clicked
+  // before the URL had caught up, so boxes and report stopped matching.
+  const [selected, setSelected] = useState<Set<string>>(() => new Set(urlPages ? urlPages.split(",") : []));
+  const lastWritten = useRef(urlPages);
+  useEffect(() => {
+    if (urlPages !== lastWritten.current) {
+      lastWritten.current = urlPages;
+      setSelected(new Set(urlPages ? urlPages.split(",") : []));
+    }
+  }, [urlPages]);
   const isClient = user ? isClientRole(user.role) : false;
 
   useEffect(() => {
@@ -41,8 +51,11 @@ export default function PagePicker() {
   }, []);
 
   function apply(next: Set<string>) {
-    const params = new URLSearchParams(searchParams.toString());
-    if (next.size > 0) params.set("pages", [...next].join(","));
+    setSelected(next);
+    const value = [...next].join(",");
+    lastWritten.current = value;
+    const params = new URLSearchParams(window.location.search);
+    if (next.size > 0) params.set("pages", value);
     else params.delete("pages");
     const qs = params.toString();
     router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
