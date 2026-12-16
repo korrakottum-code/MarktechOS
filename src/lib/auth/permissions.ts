@@ -18,6 +18,8 @@ const protectedRoots = [
   "/queue-match",
   "/accounts",
   "/tasks",
+  "/report",
+  "/page",
 ] as const;
 
 const restrictedRoutes: Array<{ prefix: string; roles: UserRole[] }> = [

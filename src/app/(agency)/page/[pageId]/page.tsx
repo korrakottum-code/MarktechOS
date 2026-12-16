@@ -250,7 +250,7 @@ export default function PageDetailPage() {
       {/* ── Header ── */}
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <button onClick={() => router.push(`/?since=${since}&until=${until}`)} className="flex items-center gap-1.5 text-foreground-muted hover:text-gold-400 transition-colors mb-2 text-sm">
+          <button onClick={() => router.push(`/report?since=${since}&until=${until}`)} className="flex items-center gap-1.5 text-foreground-muted hover:text-gold-400 transition-colors mb-2 text-sm">
             <ArrowLeft size={14} /> กลับ Dashboard
           </button>
           <h1 className="text-2xl font-bold text-foreground flex items-center gap-2">
