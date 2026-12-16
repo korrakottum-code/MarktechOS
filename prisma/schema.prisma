@@ -265,3 +265,22 @@ model PageOwner {
 
   @@index([owner])
 }
+
+// ── Agency OS: work handed out in meetings ───────────────────────────────────
+model TeamTask {
+  id        String    @id @default(cuid())
+  title     String
+  detail    String    @default("")
+  assignee  String
+  dueDate   String    // "YYYY-MM-DD", Bangkok
+  pageId    String    @default("")
+  source    String    @default("")   // e.g. "ประชุมทีม 16 ธ.ค."
+  status    String    @default("todo") // todo | doing | done | cancelled
+  createdBy String    @default("")
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @default(now()) @updatedAt
+  doneAt    DateTime?
+
+  @@index([status, dueDate])
+  @@index([assignee])
+}

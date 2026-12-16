@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { ArrowLeftRight, Gauge, Link2, ListChecks, LogOut, Menu, Route, X } from "lucide-react";
+import { ArrowLeftRight, ClipboardList, Gauge, Link2, ListChecks, LogOut, Menu, Route, X } from "lucide-react";
 import { useAuthSession } from "@/lib/use-auth-session";
 import { getSupabaseBrowserClient } from "@/lib/supabase/browser";
 
@@ -13,6 +13,7 @@ const NAV = [
     items: [
       { href: "/accounts", label: "ภาพรวมบัญชี", icon: Gauge },
       { href: "/actions", label: "งานวันนี้", icon: ListChecks },
+      { href: "/tasks", label: "งานที่มอบหมาย", icon: ClipboardList },
     ],
   },
   {
@@ -23,7 +24,7 @@ const NAV = [
     ],
   },
 ];
-const TITLES: Record<string, string> = { "/accounts": "ภาพรวมบัญชี", "/actions": "งานวันนี้", "/journey": "เส้นทางลูกค้า", "/queue-match": "จับคู่คิวกับแชท" };
+const TITLES: Record<string, string> = { "/accounts": "ภาพรวมบัญชี", "/tasks": "งานที่มอบหมาย", "/actions": "งานวันนี้", "/journey": "เส้นทางลูกค้า", "/queue-match": "จับคู่คิวกับแชท" };
 const ROLE_TH: Record<string, string> = { ceo: "ผู้บริหาร", admin: "แอดมินระบบ", finance: "บัญชี", am: "ผู้ดูแลลูกค้า", content: "คอนเทนต์", ads: "คนยิงแอด", client: "ลูกค้า" };
 
 const TH_DAYS = ["อา.", "จ.", "อ.", "พ.", "พฤ.", "ศ.", "ส."];
