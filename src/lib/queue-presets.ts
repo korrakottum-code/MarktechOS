@@ -27,3 +27,18 @@ export const presetForFile = (fileName: string): QueuePreset | null => {
   const n = fileName.toLowerCase().normalize("NFC");
   return QUEUE_PRESETS.find(p => p.words.some(w => n.includes(w.normalize("NFC")))) ?? null;
 };
+
+const TH_MONTH: Record<string, number> = {
+  "มค": 1, "กพ": 2, "มีค": 3, "เมย": 4, "พค": 5, "มิย": 6, "กค": 7, "สค": 8, "กย": 9, "ตค": 10, "พย": 11, "ธค": 12,
+};
+
+/** "ลงคิว NV Clinic อุบล ธ.ค 69" → "2026-12" */
+export function monthFromTitle(title: string): string | null {
+  const m = title.normalize("NFC").match(/(ม\.?\s?ค|ก\.?\s?พ|มี\.?\s?ค|เม\.?\s?ย|พ\.?\s?ค|มิ\.?\s?ย|ก\.?\s?ค|ส\.?\s?ค|ก\.?\s?ย|ต\.?\s?ค|พ\.?\s?ย|ธ\.?\s?ค)\.?\s*(\d{2,4})/);
+  if (!m) return null;
+  const mo = TH_MONTH[m[1].replace(/[.\s]/g, "")];
+  let y = Number(m[2]);
+  if (y < 100) y += 2500;
+  if (y > 2400) y -= 543;
+  return mo ? `${y}-${String(mo).padStart(2, "0")}` : null;
+}
