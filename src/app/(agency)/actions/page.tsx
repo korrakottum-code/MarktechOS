@@ -2,6 +2,8 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import TaskLine from "@/components/agency/TaskLine";
+import { dueBucket, type TeamTask } from "@/lib/agency/tasks";
 import {
   AlertOctagon, ArrowUpRight, CalendarClock, Check, ChevronDown, Clock, Loader2,
   Megaphone, MessageCircle, Server, Sparkles,
@@ -10,7 +12,7 @@ import {
 // ── Types (mirror /api/actions) ──────────────────────────────────────────────
 type Level = "urgent" | "today" | "routine";
 type Area = "ads" | "chat" | "data" | "routine";
-type Who = "owner" | "accountOwner" | "ads" | "chatLead" | "chatAdmin" | "tech";
+type Who = "am" | "ae" | "pm" | "adOpt" | "graphic" | "clinicAdmin" | "tech";
 interface ActionItem {
   id: string; level: Level; area: Area; who: Who; due: string;
   pageId: string; pageName: string; owner?: string; title: string; evidence: string; todo: string[];
@@ -22,10 +24,10 @@ interface ActionsData {
 }
 
 const WHO_LABEL: Record<Who, string> = {
-  owner: "เจ้าของ", accountOwner: "ผู้ดูแลลูกค้า", ads: "คนยิงแอด",
-  chatLead: "หัวหน้าแอดมิน", chatAdmin: "แอดมิน", tech: "ทีมระบบ",
+  am: "AM", ae: "AE", pm: "Project Manager", adOpt: "Ad Opt", graphic: "Graphic",
+  clinicAdmin: "แอดมินคลินิก", tech: "ทีมระบบ",
 };
-const WHO_ORDER: Who[] = ["owner", "accountOwner", "ads", "chatLead", "chatAdmin", "tech"];
+const WHO_ORDER: Who[] = ["am", "ae", "pm", "adOpt", "graphic", "clinicAdmin", "tech"];
 
 const LEVEL_STYLE: Record<Level, { label: string; note: string; dot: string; bar: string; text: string; soft: string }> = {
   urgent: { label: "ด่วน", note: "ก่อนเที่ยง", dot: "bg-rose-400", bar: "bg-rose-400", text: "text-rose-300", soft: "bg-rose-400/10" },
@@ -132,6 +134,16 @@ export default function ActionsPage() {
   const [who, setWho] = useState<Who | "all">("all");
   const [person, setPerson] = useState<string>("all");
   const [done, setDone] = useState<Record<string, boolean>>({});
+  const [assigned, setAssigned] = useState<TeamTask[]>([]);
+
+  useEffect(() => {
+    const ctrl = new AbortController();
+    fetch("/api/tasks", { signal: ctrl.signal })
+      .then(r => (r.ok ? r.json() : { tasks: [] }))
+      .then(j => setAssigned(j.tasks ?? []))
+      .catch(() => {});
+    return () => ctrl.abort();
+  }, []);
 
   useEffect(() => {
     const ctrl = new AbortController();
@@ -160,7 +172,13 @@ export default function ActionsPage() {
   };
 
   const all = useMemo(() => data?.items ?? [], [data]);
-  const people = useMemo(() => [...new Set(all.map(i => i.owner).filter((o): o is string => !!o))].sort(), [all]);
+  const people = useMemo(() => [...new Set([...all.map(i => i.owner), ...assigned.map(t => t.assignee)].filter((o): o is string => !!o))].sort(), [all, assigned]);
+  // Meeting tasks that need attention today: late, due today, or being worked on.
+  const assignedNow = useMemo(() => assigned
+    .filter(t => (t.status === "todo" || t.status === "doing") && (person === "all" || t.assignee === person))
+    .filter(t => t.status === "doing" || ["overdue", "today"].includes(dueBucket(t.dueDate)))
+    .sort((a, b) => a.dueDate.localeCompare(b.dueDate)), [assigned, person]);
+  const updateAssigned = (t: TeamTask) => setAssigned(list => list.map(x => (x.id === t.id ? t : x)));
   const items = useMemo(() => all.filter(i =>
     (who === "all" || i.who === who) && (person === "all" || i.level === "routine" || i.owner === person)), [all, who, person]);
   const tasks = items.filter(i => i.level !== "routine");
@@ -259,6 +277,18 @@ export default function ActionsPage() {
           <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
             {/* Tasks */}
             <div className="space-y-6">
+              {assignedNow.length > 0 && (
+                <section>
+                  <div className="mb-3 flex items-center justify-between">
+                    <h2 className="flex items-center gap-2 text-sm font-semibold text-os-text">
+                      <span className="h-2 w-2 rounded-full bg-os-violet" /> งานที่รับมอบหมาย
+                      <span className="font-normal text-os-faint">เลยกำหนด ครบวันนี้ หรือกำลังทำ · {assignedNow.length} งาน</span>
+                    </h2>
+                    <Link href="/tasks" className="text-[12px] text-os-lime hover:underline">ดูทั้งหมด</Link>
+                  </div>
+                  <div className="space-y-2">{assignedNow.map(t => <TaskLine key={t.id} t={t} onChange={updateAssigned} />)}</div>
+                </section>
+              )}
               {(["urgent", "today"] as Level[]).map(l => {
                 const list = tasks.filter(i => i.level === l);
                 if (!list.length) return null;
@@ -317,7 +347,7 @@ export default function ActionsPage() {
               )}
 
               <p className="px-2 text-[11px] leading-relaxed text-os-muted/70">
-                ทุกงานมาจากกฎที่ตั้งไว้ ไม่ได้ให้ AI เดา · ยังไม่ได้ผูกผู้ดูแลรายบัญชี จึงแบ่งตามตำแหน่ง · ติ๊กเสร็จจำไว้ในเครื่องนี้และเริ่มใหม่ทุกวัน
+                ทุกงานมาจากกฎที่ตั้งไว้ ไม่ได้ให้ AI เดา · งานของเพจไหนขึ้นชื่อผู้ดูแลเพจนั้น · ติ๊กเสร็จของงานจากกฎจำไว้ในเครื่องนี้และเริ่มใหม่ทุกวัน ส่วนงานที่มอบหมายบันทึกในระบบ
               </p>
             </aside>
           </div>

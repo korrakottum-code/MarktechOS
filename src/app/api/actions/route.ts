@@ -13,8 +13,9 @@ export const dynamic = "force-dynamic";
 
 export type ActionArea = "ads" | "chat" | "data" | "routine";
 export type ActionLevel = "urgent" | "today" | "routine";
-// Roles from the Agency OS team plan: owner, account owner, ads, chat lead, chat admin (+ tech for sync issues).
-export type ActionWho = "owner" | "accountOwner" | "ads" | "chatLead" | "chatAdmin" | "tech";
+// Team positions (confirmed by Tum 2026-12-16): AM (advises every team), AE, Project Manager, Ad Opt, Graphic.
+// Plus the clinic's own chat admins and our tech side for sync problems.
+export type ActionWho = "am" | "ae" | "pm" | "adOpt" | "graphic" | "clinicAdmin" | "tech";
 
 export interface ActionItem {
   id: string;
@@ -111,7 +112,7 @@ export async function GET() {
   const metaWide = spikes.length >= RULES.metaWideMinPages;
   if (metaWide) {
     items.push({
-      id: `meta-wide-${day}`, level: "urgent", area: "ads", who: "ads", due: "ก่อน 11:00 วันนี้",
+      id: `meta-wide-${day}`, level: "urgent", area: "ads", who: "adOpt", due: "ก่อน 11:00 วันนี้",
       pageId: "", pageName: `${spikes.length} เพจพร้อมกัน`,
       title: "ค่าแชทพุ่งหลายเพจในวันเดียว น่าจะเป็นที่ Meta ไม่ใช่เพจใดเพจหนึ่ง",
       evidence: spikes.map(r => pageName(r.pageId)).slice(0, 8).join(", "),
@@ -125,7 +126,7 @@ export async function GET() {
   for (const r of spikes) {
     const cpi0 = r.s0 / r.i0, cpi7 = r.s7 / r.i7;
     items.push({
-      id: `cpi-${r.pageId}-${day}`, level: metaWide ? "today" : "urgent", area: "ads", who: "ads",
+      id: `cpi-${r.pageId}-${day}`, level: metaWide ? "today" : "urgent", area: "ads", who: "adOpt",
       due: metaWide ? "ภายในวันนี้" : "ก่อน 12:00 วันนี้",
       pageId: r.pageId, pageName: pageName(r.pageId),
       title: "ค่าแชทแพงผิดปกติ",
@@ -140,7 +141,7 @@ export async function GET() {
   for (const r of adsRows) {
     if (r.s0 === 0 && r.s7 >= RULES.noSpendMinAvg) {
       items.push({
-        id: `nospend-${r.pageId}-${day}`, level: "urgent", area: "ads", who: "ads", due: "ก่อน 11:00 วันนี้",
+        id: `nospend-${r.pageId}-${day}`, level: "urgent", area: "ads", who: "adOpt", due: "ก่อน 11:00 วันนี้",
         pageId: r.pageId, pageName: pageName(r.pageId),
         title: "แอดไม่วิ่งเลยเมื่อวาน",
         evidence: `ใช้เงิน 0 บาท ปกติเฉลี่ยวันละ ${baht(r.s7)}`,
@@ -148,7 +149,7 @@ export async function GET() {
       });
     } else if (r.i7 >= RULES.inboxDropMinAvg && r.i0 < RULES.inboxDropRatio * r.i7 && !spikes.includes(r)) {
       items.push({
-        id: `inbox-${r.pageId}-${day}`, level: "today", area: "ads", who: "ads", due: "ภายในวันนี้",
+        id: `inbox-${r.pageId}-${day}`, level: "today", area: "ads", who: "adOpt", due: "ภายในวันนี้",
         pageId: r.pageId, pageName: pageName(r.pageId),
         title: "แชทเข้าน้อยลงมาก",
         evidence: `เมื่อวาน ${r.i0} แชท เทียบเฉลี่ย 7 วัน ${r.i7.toFixed(1)} แชท (ลดลง ${pct(1 - r.i0 / r.i7)})`,
@@ -161,7 +162,7 @@ export async function GET() {
   for (const r of chatRows) {
     if (r.phoneOpen > 0) {
       items.push({
-        id: `phone-${r.pageId}-${today}`, level: "today", area: "chat", who: "chatAdmin", due: "ก่อน 17:00 วันนี้",
+        id: `phone-${r.pageId}-${today}`, level: "today", area: "chat", who: "clinicAdmin", due: "ก่อน 17:00 วันนี้",
         pageId: r.pageId, pageName: pageName(r.pageId),
         title: `ลูกค้าให้เบอร์แล้วแต่ยังไม่ได้คิว ${r.phoneOpen} คน`,
         evidence: `แชทใน 7 วันที่ลูกค้าให้เบอร์ แต่ยังไม่ปิดการขาย และเงียบมาเกิน 3 ชั่วโมง`,
@@ -171,7 +172,7 @@ export async function GET() {
     const rate7 = r.n7 ? r.c7 / r.n7 : 0, rate28 = r.n28 ? r.c28 / r.n28 : 0;
     if (r.n7 >= RULES.closeDropMinChats && r.n28 >= RULES.closeDropMinChats && rate28 > 0 && rate7 < RULES.closeDropRatio * rate28) {
       items.push({
-        id: `close-${r.pageId}-${today}`, level: "today", area: "chat", who: "chatLead", due: "ภายในวันนี้",
+        id: `close-${r.pageId}-${today}`, level: "today", area: "chat", who: "ae", due: "ภายในวันนี้",
         pageId: r.pageId, pageName: pageName(r.pageId),
         title: "อัตราปิดการขายในแชทตก",
         evidence: `7 วันล่าสุดปิดได้ ${pct(rate7)} (${r.c7}/${r.n7} แชท) เทียบ 28 วันก่อนหน้า ${pct(rate28)}`,
@@ -213,13 +214,15 @@ export async function GET() {
   const weekday = bkk.getUTCDay(); // 0 = Sunday
   const dom = bkk.getUTCDate();
   const routine: Omit<ActionItem, "id" | "level" | "area" | "pageId" | "pageName" | "owner">[] = [
-    { who: "owner", due: "09:00", title: "ดูงานด่วนและบัญชีเสี่ยงของวันนี้", evidence: "ทุกวัน", todo: ["ดูว่างานสีแดงมีคนรับแล้วทุกงาน", "ตัดสินใจเรื่องที่ทีมรออยู่"] },
-    { who: "accountOwner", due: "09:30", title: "เคลียร์งานด่วนของบัญชีที่ดูแล", evidence: "ทุกวัน", todo: ["ทำงานสีแดงให้หมดก่อนเที่ยง", "แจ้งลูกค้าก่อนถ้ามีปัญหาที่เขาจะเห็น"] },
-    { who: "chatAdmin", due: "17:00", title: "ตามลูกค้าที่ให้เบอร์แล้วยังไม่ได้คิว", evidence: "ทุกวัน", todo: ["ไล่ตามรายการในหัวข้อแชทด้านบน"] },
+    { who: "pm", due: "09:00", title: "ดูงานด่วนและบัญชีเสี่ยงของวันนี้", evidence: "ทุกวัน", todo: ["ดูว่างานสีแดงมีคนรับแล้วทุกงาน", "ตัดสินใจเรื่องที่ทีมรออยู่"] },
+    { who: "ae", due: "09:30", title: "เคลียร์งานด่วนของบัญชีที่ดูแล", evidence: "ทุกวัน", todo: ["ทำงานสีแดงให้หมดก่อนเที่ยง", "แจ้งลูกค้าก่อนถ้ามีปัญหาที่เขาจะเห็น"] },
+    { who: "clinicAdmin", due: "17:00", title: "ตามลูกค้าที่ให้เบอร์แล้วยังไม่ได้คิว", evidence: "ทุกวัน", todo: ["ไล่ตามรายการในหัวข้อแชทด้านบน"] },
   ];
-  if (weekday === 1) routine.push({ who: "accountOwner", due: "ก่อน 15:00", title: "ส่งสรุปผลรายสัปดาห์ให้ลูกค้าทุกเจ้า", evidence: "ทุกวันจันทร์", todo: ["ตัวเลข สิ่งที่ทำไป สิ่งที่จะทำต่อ", "เติม 1–2 บรรทัดที่เฉพาะของเจ้านั้น"] });
-  if (dom <= 5) routine.push({ who: "accountOwner", due: "ภายในวันที่ 5", title: "นัดประชุมทบทวนรายเดือนกับลูกค้า", evidence: "ต้นเดือน", todo: ["เทียบเดือนต่อเดือน", "เตรียมข้อเสนอเชิงรุก 1 เรื่องต่อเจ้า"] });
-  if (dom >= 25) routine.push({ who: "chatAdmin", due: "ก่อนสิ้นเดือน", title: "เตรียมชีตลงคิวเดือนหน้า (คลินิกที่ยังใช้ชีต)", evidence: "ปลายเดือน", todo: ["ใช้แม่แบบเดิม ห้ามเปลี่ยนหัวคอลัมน์", "ลงสีช่องทุกคิว: เขียว มา, เหลือง เลื่อน, แดง ไม่มา"] });
+  if (weekday === 1) routine.push({ who: "ae", due: "ก่อน 15:00", title: "ส่งสรุปผลรายสัปดาห์ให้ลูกค้าทุกเจ้า", evidence: "ทุกวันจันทร์", todo: ["ตัวเลข สิ่งที่ทำไป สิ่งที่จะทำต่อ", "เติม 1–2 บรรทัดที่เฉพาะของเจ้านั้น"] });
+  if (dom <= 5) routine.push({ who: "am", due: "ภายในวันที่ 3", title: "ให้คำแนะนำทีมก่อนประชุมรายเดือน", evidence: "ต้นเดือน", todo: ["ดูเพจที่สถานะแดง/เหลืองในหน้าภาพรวมบัญชี", "บอก AE และ Ad Opt ว่าเดือนนี้ควรปรับอะไรของแต่ละเจ้า"] });
+  if (weekday === 1) routine.push({ who: "graphic", due: "ภายในวันอังคาร", title: "ทำชิ้นงานใหม่ให้เพจที่แชทลดหรือค่าแชทแพง", evidence: "ทุกวันจันทร์", todo: ["ดูเพจสีแดง/เหลืองในหน้าภาพรวมบัญชี", "คุยกับ Ad Opt ว่าแอดตัวไหนล้า แล้วทำชิ้นใหม่แทน"] });
+  if (dom <= 5) routine.push({ who: "ae", due: "ภายในวันที่ 5", title: "นัดประชุมทบทวนรายเดือนกับลูกค้า", evidence: "ต้นเดือน", todo: ["เทียบเดือนต่อเดือน", "เตรียมข้อเสนอเชิงรุก 1 เรื่องต่อเจ้า"] });
+  if (dom >= 25) routine.push({ who: "clinicAdmin", due: "ก่อนสิ้นเดือน", title: "เตรียมชีตลงคิวเดือนหน้า (คลินิกที่ยังใช้ชีต)", evidence: "ปลายเดือน", todo: ["ใช้แม่แบบเดิม ห้ามเปลี่ยนหัวคอลัมน์", "ลงสีช่องทุกคิว: เขียว มา, เหลือง เลื่อน, แดง ไม่มา"] });
   routine.forEach((r, i) => items.push({ ...r, id: `routine-${i}-${today}`, level: "routine", area: "routine", pageId: "", pageName: "" }));
 
   const order: Record<ActionLevel, number> = { urgent: 0, today: 1, routine: 2 };
