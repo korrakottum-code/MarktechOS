@@ -14,6 +14,7 @@ const protectedRoots = [
   "/platform-ops",
   "/compare",
   "/journey",
+  "/actions",
 ] as const;
 
 const restrictedRoutes: Array<{ prefix: string; roles: UserRole[] }> = [
@@ -29,6 +30,7 @@ const restrictedRoutes: Array<{ prefix: string; roles: UserRole[] }> = [
   { prefix: "/timeline", roles: ["ceo", "admin", "finance", "am", "content", "ads"] },
   { prefix: "/compare", roles: ["ceo", "admin", "finance", "am", "content", "ads"] },
   { prefix: "/journey", roles: ["ceo", "admin", "finance", "am", "content", "ads"] },
+  { prefix: "/actions", roles: ["ceo", "admin", "finance", "am", "content", "ads"] },
   { prefix: "/notifications", roles: ["ceo", "admin", "finance", "am", "content", "ads"] },
 ];
 
