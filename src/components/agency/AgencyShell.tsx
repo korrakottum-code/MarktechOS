@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { ArrowLeftRight, ClipboardList, Gauge, Link2, ListChecks, LogOut, Menu, Route, X } from "lucide-react";
+import { BarChart3, ClipboardList, Gauge, GitCompareArrows, Link2, ListChecks, LogOut, Menu, Route, Settings, X } from "lucide-react";
 import { useAuthSession } from "@/lib/use-auth-session";
 import { getSupabaseBrowserClient } from "@/lib/supabase/browser";
 
@@ -23,7 +23,15 @@ const NAV = [
       { href: "/queue-match", label: "จับคู่คิวกับแชท", icon: Link2 },
     ],
   },
-];
+  {
+    group: "รายงานแอด",
+    items: [
+      { href: "/?classic=1", label: "รายงานแอดรายเพจ", icon: BarChart3 },
+      { href: "/compare", label: "เทียบเพจ", icon: GitCompareArrows },
+      { href: "/admin", label: "ผู้ใช้และสิทธิ์", icon: Settings, adminOnly: true },
+    ],
+  },
+] as { group: string; items: { href: string; label: string; icon: typeof Gauge; adminOnly?: boolean }[] }[];
 const TITLES: Record<string, string> = { "/accounts": "ภาพรวมบัญชี", "/tasks": "งานที่มอบหมาย", "/actions": "งานวันนี้", "/journey": "เส้นทางลูกค้า", "/queue-match": "จับคู่คิวกับแชท" };
 const ROLE_TH: Record<string, string> = { ceo: "ผู้บริหาร", admin: "แอดมินระบบ", finance: "บัญชี", am: "ผู้ดูแลลูกค้า", content: "คอนเทนต์", ads: "คนยิงแอด", client: "ลูกค้า" };
 
@@ -48,13 +56,15 @@ function Logo() {
 
 function Nav({ onNavigate }: { onNavigate?: () => void }) {
   const pathname = usePathname();
+  const { user } = useAuthSession();
+  const isAdmin = user?.role === "admin" || user?.role === "ceo";
   return (
     <nav className="mt-8 space-y-7">
       {NAV.map(g => (
         <div key={g.group}>
           <p className="px-3 text-[11px] font-semibold uppercase tracking-[0.12em] text-os-faint">{g.group}</p>
           <ul className="mt-2 space-y-0.5">
-            {g.items.map(it => {
+            {g.items.filter(it => !it.adminOnly || isAdmin).map(it => {
               const active = pathname === it.href;
               const Icon = it.icon;
               return (
@@ -107,9 +117,6 @@ function SidebarBody({ onNavigate }: { onNavigate?: () => void }) {
       <Logo />
       <Nav onNavigate={onNavigate} />
       <div className="mt-auto space-y-3">
-        <Link href="/" className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-[13px] text-os-faint transition hover:text-os-muted">
-          <ArrowLeftRight size={15} /> ไปหน้ารายงานแอดเดิม
-        </Link>
         <UserCard />
       </div>
     </div>

@@ -2,25 +2,25 @@
 
 :root {
   /* MarkTech Brand Colors */
-  --navy-950: #0d1520;
-  --navy-900: #111d2e;
-  --navy-800: #1a2332;
-  --navy-700: #1e3048;
-  --navy-600: #253d5c;
-  --gold-500: #d4a843;
-  --gold-400: #e8b84b;
-  --gold-300: #f0cc6a;
+  --navy-950: #0a0a0c;
+  --navy-900: #0f0f12;
+  --navy-800: #17171c;
+  --navy-700: #24242c;
+  --navy-600: #32323c;
+  --gold-500: #b4e74a;
+  --gold-400: #c6f36b;
+  --gold-300: #d8f79a;
   --amber-500: #f59e0b;
 
   /* Semantic */
-  --background: #0d1520;
-  --surface: #111d2e;
-  --surface-hover: #1a2332;
-  --border: #1e3048;
-  --foreground: #e8ecf1;
-  --foreground-muted: #8899ab;
-  --accent: #d4a843;
-  --accent-light: #e8b84b;
+  --background: #0a0a0c;
+  --surface: #141418;
+  --surface-hover: #1c1c22;
+  --border: #24242c;
+  --foreground: #f4f4f6;
+  --foreground-muted: #a6a6b2;
+  --accent: #b4e74a;
+  --accent-light: #c6f36b;
 
   /* Status */
   --success: #10b981;
@@ -51,8 +51,8 @@
   --color-warning: var(--warning);
   --color-danger: var(--danger);
   --color-info: var(--info);
-  --font-sans: "Inter", "IBM Plex Sans Thai", sans-serif;
-  --font-thai: "IBM Plex Sans Thai", sans-serif;
+  --font-sans: var(--font-os-latin), var(--font-os-thai), sans-serif;
+  --font-thai: var(--font-os-thai), sans-serif;
 }
 
 /* Base */
@@ -80,14 +80,14 @@ body {
 
 /* Glass Effect */
 .glass {
-  background: rgba(17, 29, 46, 0.7);
+  background: rgba(20, 20, 24, 0.75);
   backdrop-filter: blur(12px);
-  border: 1px solid rgba(30, 48, 72, 0.5);
+  border: 1px solid rgba(255, 255, 255, 0.06);
 }
 
 /* Gold Gradient Text */
 .text-gold-gradient {
-  background: linear-gradient(135deg, #d4a843, #f0cc6a, #e8b84b);
+  background: linear-gradient(135deg, #b4e74a, #d8f79a, #c6f36b);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   background-clip: text;
@@ -95,10 +95,10 @@ body {
 
 /* Glow effects */
 .glow-gold {
-  box-shadow: 0 0 20px rgba(212, 168, 67, 0.15);
+  box-shadow: 0 0 20px rgba(198, 243, 107, 0.15);
 }
 .glow-gold-strong {
-  box-shadow: 0 0 30px rgba(212, 168, 67, 0.25);
+  box-shadow: 0 0 30px rgba(198, 243, 107, 0.25);
 }
 
 /* Stat Card */
@@ -111,7 +111,7 @@ body {
 }
 .stat-card:hover {
   border-color: var(--gold-500);
-  box-shadow: 0 0 20px rgba(212, 168, 67, 0.1);
+  box-shadow: 0 0 20px rgba(198, 243, 107, 0.1);
   transform: translateY(-2px);
 }
 
@@ -125,8 +125,8 @@ body {
   to { opacity: 1; transform: translateX(0); }
 }
 @keyframes pulse-gold {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(212, 168, 67, 0.4); }
-  50% { box-shadow: 0 0 0 8px rgba(212, 168, 67, 0); }
+  0%, 100% { box-shadow: 0 0 0 0 rgba(198, 243, 107, 0.4); }
+  50% { box-shadow: 0 0 0 8px rgba(198, 243, 107, 0); }
 }
 .animate-fade-in {
   animation: fadeIn 0.5s ease-out forwards;

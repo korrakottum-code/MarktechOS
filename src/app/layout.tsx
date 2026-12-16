@@ -1,17 +1,18 @@
 import type { Metadata } from "next";
-import { Inter, IBM_Plex_Sans_Thai } from "next/font/google";
+import { Noto_Sans_Thai_Looped, Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
 
-const inter = Inter({
-  variable: "--font-inter",
-  subsets: ["latin"],
+// Looped Thai reads more easily at small sizes; Plus Jakarta for Latin and numbers.
+const thai = Noto_Sans_Thai_Looped({
+  variable: "--font-os-thai",
+  subsets: ["thai", "latin"],
+  weight: ["400", "500", "600", "700"],
   display: "swap",
 });
-
-const ibmPlexSansThai = IBM_Plex_Sans_Thai({
-  variable: "--font-ibm-plex-sans-thai",
-  subsets: ["thai", "latin"],
-  weight: ["300", "400", "500", "600", "700"],
+const latin = Plus_Jakarta_Sans({
+  variable: "--font-os-latin",
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700", "800"],
   display: "swap",
 });
 
@@ -29,7 +30,7 @@ export default function RootLayout({
   return (
     <html
       lang="th"
-      className={`${inter.variable} ${ibmPlexSansThai.variable} h-full antialiased`}
+      className={`${thai.variable} ${latin.variable} h-full antialiased`}
     >
       <body className="min-h-full bg-background text-foreground">
         {children}

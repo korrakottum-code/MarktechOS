@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams, useRouter } from "next/navigation";
-import { ChevronLeft, ChevronRight, X, LayoutDashboard, Search, CheckSquare, Users, EyeOff, Eye, ArrowRightLeft, Route, ListChecks, Link2 } from "lucide-react";
+import { ChevronLeft, ChevronRight, X, LayoutDashboard, Search, CheckSquare, Users, EyeOff, Eye, ArrowRightLeft, Route, ListChecks, Link2, Gauge, ClipboardList } from "lucide-react";
 import { useAuthSession } from "@/lib/use-auth-session";
 import { canAccessPath, isClientRole } from "@/lib/auth/permissions";
 import { useExcludedPages } from "@/lib/use-excluded-pages";
@@ -128,24 +128,16 @@ export default function Sidebar({
     >
       {/* Logo */}
       <div className="flex items-center gap-3 px-5 h-16 border-b border-border shrink-0">
-        <div className="w-9 h-9 rounded-lg bg-gradient-to-br from-gold-500 to-gold-300 flex items-center justify-center shrink-0">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
-            <path
-              d="M8 5v14l11-7L8 5z"
-              fill="#0d1520"
-              stroke="#0d1520"
-              strokeWidth="2"
-              strokeLinejoin="round"
-            />
-          </svg>
+        <div className="w-9 h-9 rounded-[10px] bg-gold-400 flex items-center justify-center shrink-0 text-[15px] font-extrabold text-navy-950">
+          M
         </div>
         {(!collapsed || mobileOpen) && (
           <div className="animate-fade-in flex-1">
-            <h1 className="text-sm font-bold text-gold-gradient tracking-wide">
-              MARKTECH OS
+            <h1 className="text-[15px] font-bold tracking-tight text-foreground">
+              Marktech
             </h1>
-            <p className="text-[10px] text-foreground-muted -mt-0.5">
-              Data-Driven Platform
+            <p className="text-[12px] font-medium text-foreground-muted -mt-0.5">
+              Agency OS
             </p>
           </div>
         )}
@@ -183,6 +175,21 @@ export default function Sidebar({
         </button>
         )}
 
+        {/* Agency OS — staff only */}
+        {user && !isClient && (
+          <Link
+            href="/accounts"
+            onClick={() => { if (mobileOpen) onCloseMobile(); }}
+            className={`w-full relative group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition-all duration-200 ${
+              (!collapsed || mobileOpen) ? "" : "justify-center"
+            } text-foreground-muted hover:bg-navy-800 hover:text-foreground`}
+            title={collapsed && !mobileOpen ? "ภาพรวมบัญชี" : undefined}
+          >
+            <Gauge size={20} className="shrink-0 text-foreground-muted group-hover:text-foreground" />
+            {(!collapsed || mobileOpen) && <span className="truncate">ภาพรวมบัญชี</span>}
+          </Link>
+        )}
+
         {/* Today's team actions — staff only */}
         {user && !isClient && (
           <Link
@@ -199,6 +206,20 @@ export default function Sidebar({
           >
             <ListChecks size={20} className={`shrink-0 ${pathname === "/actions" ? "text-gold-400" : "text-foreground-muted group-hover:text-foreground"}`} />
             {(!collapsed || mobileOpen) && <span className="truncate">งานวันนี้</span>}
+          </Link>
+        )}
+
+        {user && !isClient && (
+          <Link
+            href="/tasks"
+            onClick={() => { if (mobileOpen) onCloseMobile(); }}
+            className={`w-full relative group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition-all duration-200 ${
+              (!collapsed || mobileOpen) ? "" : "justify-center"
+            } text-foreground-muted hover:bg-navy-800 hover:text-foreground`}
+            title={collapsed && !mobileOpen ? "งานที่มอบหมาย" : undefined}
+          >
+            <ClipboardList size={20} className="shrink-0 text-foreground-muted group-hover:text-foreground" />
+            {(!collapsed || mobileOpen) && <span className="truncate">งานที่มอบหมาย</span>}
           </Link>
         )}
 

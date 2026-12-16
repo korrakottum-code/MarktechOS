@@ -75,14 +75,14 @@ function TaskRow({ item, done, onToggle }: { item: ActionItem; done: boolean; on
   return (
     <div className={`group relative overflow-hidden rounded-2xl bg-white/[0.025] ring-1 ring-white/[0.06] transition hover:bg-white/[0.04] hover:ring-white/[0.1] ${done ? "opacity-45" : ""}`}>
       <span className={`absolute left-0 top-0 h-full w-[3px] ${L.bar}`} />
-      <div className="flex items-start gap-3.5 py-3.5 pl-5 pr-4">
+      <div className="flex items-start gap-3 py-3.5 pl-4 pr-3 sm:gap-3.5 sm:pl-5 sm:pr-4">
         <button onClick={onToggle} aria-label={done ? "ยกเลิกว่าเสร็จแล้ว" : "ทำเสร็จแล้ว"}
           className={`mt-0.5 flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full border transition ${
             done ? "border-emerald-400 bg-emerald-400 text-os-bg" : "border-white/20 text-transparent hover:border-emerald-400/70 hover:text-emerald-400/70"}`}>
           <Check size={13} strokeWidth={3} />
         </button>
 
-        <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${L.soft}`}>
+        <div className={`hidden h-9 w-9 shrink-0 items-center justify-center rounded-xl sm:flex ${L.soft}`}>
           <Icon size={17} className={L.text} />
         </div>
 
@@ -92,9 +92,15 @@ function TaskRow({ item, done, onToggle }: { item: ActionItem; done: boolean; on
             {item.pageName && <span className="truncate text-[13px] text-os-muted max-w-[340px]" title={item.pageName}>· {item.pageName}</span>}
           </div>
           <p className="mt-1 text-[13px] leading-relaxed text-os-muted">{item.evidence}</p>
+          <div className="mt-2 flex flex-wrap gap-1.5 sm:hidden">
+            <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[12px] font-medium ${L.soft} ${L.text}`}>
+              <Clock size={11} /> {item.due}
+            </span>
+            <span className="rounded-full bg-white/[0.05] px-2.5 py-0.5 text-[12px] text-os-muted">{WHO_LABEL[item.who]}{item.owner ? ` · ${item.owner}` : ""}</span>
+          </div>
         </button>
 
-        <div className="flex shrink-0 flex-col items-end gap-1.5">
+        <div className="hidden shrink-0 flex-col items-end gap-1.5 sm:flex">
           <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[12px] font-medium ${L.soft} ${L.text}`}>
             <Clock size={11} /> {item.due}
           </span>
@@ -108,7 +114,7 @@ function TaskRow({ item, done, onToggle }: { item: ActionItem; done: boolean; on
       </div>
 
       {open && (
-        <div className="mx-5 mb-4 ml-[76px] rounded-xl bg-os-bg/70 px-4 py-3 ring-1 ring-white/[0.05]">
+        <div className="mx-4 mb-4 rounded-xl sm:mx-5 sm:ml-[76px] bg-os-bg/70 px-4 py-3 ring-1 ring-white/[0.05]">
           <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-os-muted">ต้องทำ</p>
           <ol className="space-y-1.5">
             {item.todo.map((t, i) => (
@@ -217,9 +223,9 @@ export default function ActionsPage() {
             </p>
           </div>
           {data && (
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-3">
               {(["urgent", "today"] as Level[]).map(l => (
-                <div key={l} className="min-w-[118px] rounded-2xl bg-white/[0.04] px-4 py-3 ring-1 ring-white/[0.06]">
+                <div key={l} className="min-w-[104px] flex-1 rounded-2xl sm:flex-none sm:min-w-[118px] bg-white/[0.04] px-4 py-3 ring-1 ring-white/[0.06]">
                   <p className="flex items-center gap-1.5 text-[12px] text-os-muted">
                     <span className={`h-1.5 w-1.5 rounded-full ${LEVEL_STYLE[l].dot}`} /> {LEVEL_STYLE[l].label}
                   </p>
