@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Info, Link2, Loader2, Upload } from "lucide-react";
+import { Check, FileSpreadsheet, Info, Link2, Loader2, Search, ShieldCheck, Upload } from "lucide-react";
 import type { SheetBooking } from "@/lib/queue-sheet";
 
 // ── Types (mirror /api/queue-match) ──────────────────────────────────────────
@@ -18,11 +18,50 @@ interface MatchData {
 }
 interface PageItem { pageId: string; pageName: string }
 
+const ratio = (a: number, b: number) => (b > 0 ? a / b : 0);
 const pct = (a: number, b: number) => (b > 0 ? `${Math.round((a / b) * 100)}%` : "—");
+const fmt = (n: number) => n.toLocaleString("en-US");
 const thisMonth = () => {
   const d = new Date(Date.now() + 7 * 3600_000);
   return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
 };
+const TH_MONTHS = ["มกราคม", "กุมภาพันธ์", "มีนาคม", "เมษายน", "พฤษภาคม", "มิถุนายน", "กรกฎาคม", "สิงหาคม", "กันยายน", "ตุลาคม", "พฤศจิกายน", "ธันวาคม"];
+const thaiMonth = (ym: string) => {
+  const [y, m] = ym.split("-").map(Number);
+  return `${TH_MONTHS[m - 1]} ${y + 543}`;
+};
+
+// ── Small visual pieces ──────────────────────────────────────────────────────
+function Gauge({ value, color }: { value: number; color: string }) {
+  // half-circle gauge, value 0..1
+  const r = 40, c = Math.PI * r, v = Math.max(0, Math.min(1, value));
+  return (
+    <svg viewBox="0 0 100 56" className="h-[64px] w-[112px]">
+      <path d="M10 50 A40 40 0 0 1 90 50" fill="none" stroke="currentColor" strokeWidth="9" strokeLinecap="round" className="text-white/[0.06]" />
+      <path d="M10 50 A40 40 0 0 1 90 50" fill="none" stroke="currentColor" strokeWidth="9" strokeLinecap="round"
+        strokeDasharray={`${c * v} ${c}`} className={`${color} transition-all duration-700`} />
+    </svg>
+  );
+}
+
+function Bar({ parts, total }: { parts: { v: number; cls: string }[]; total: number }) {
+  return (
+    <div className="flex h-2 w-full overflow-hidden rounded-full bg-white/[0.06]">
+      {parts.map((p, i) => (
+        <div key={i} className={`${p.cls} h-full transition-all duration-500`} style={{ width: `${total ? (p.v / total) * 100 : 0}%` }} />
+      ))}
+    </div>
+  );
+}
+
+function StepDot({ n, done, active }: { n: number; done: boolean; active: boolean }) {
+  return (
+    <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[13px] font-bold ring-1 transition
+      ${done ? "bg-emerald-400/15 text-emerald-300 ring-emerald-400/40" : active ? "bg-gold-400/15 text-gold-300 ring-gold-400/50" : "bg-white/[0.04] text-foreground-muted ring-white/[0.08]"}`}>
+      {done ? <Check size={14} /> : n}
+    </span>
+  );
+}
 
 // ── Upload: the sheet is read in the browser; only booking fields go to the server ─
 function UploadPanel({ pages, onDone }: { pages: PageItem[]; onDone: () => void }) {
@@ -35,7 +74,7 @@ function UploadPanel({ pages, onDone }: { pages: PageItem[]; onDone: () => void 
 
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return pages.filter(p => pageIds.includes(p.pageId) || (q && p.pageName.toLowerCase().includes(q))).slice(0, 30);
+    return pages.filter(p => pageIds.includes(p.pageId) || (q && p.pageName.toLowerCase().includes(q))).slice(0, 24);
   }, [pages, query, pageIds]);
 
   const pickFile = (f: File | null) => {
@@ -43,24 +82,27 @@ function UploadPanel({ pages, onDone }: { pages: PageItem[]; onDone: () => void 
     if (f && !clinicName) setClinicName(f.name.replace(/\.xlsx$/i, "").replace(/^ลงคิว\s*/, "").replace(/\s*(ธ\.?ค|ม\.?ค|พ\.?ย).*$/, "").trim());
   };
 
+  const step1 = !!file && !!clinicName.trim();
+  const step2 = pageIds.length > 0;
+
   const upload = async () => {
-    if (!file || !clinicName.trim() || pageIds.length === 0) {
+    if (!step1 || !step2) {
       setStatus({ busy: false, msg: "เลือกไฟล์ ใส่ชื่อคลินิก และเลือกเพจของคลินิกนี้ก่อน", error: true });
       return;
     }
     setStatus({ busy: true, msg: "กำลังอ่านไฟล์ในเครื่อง…" });
     try {
       const { readQueueSheet } = await import("@/lib/queue-sheet");
-      const { layout, rows } = await readQueueSheet(await file.arrayBuffer(), { month });
+      const { layout, rows } = await readQueueSheet(await file!.arrayBuffer(), { month });
       if (rows.length === 0) throw new Error("ไม่พบคิวในไฟล์นี้ (หัวคอลัมน์อาจไม่ตรงแม่แบบ)");
-      setStatus({ busy: true, msg: `อ่านได้ ${rows.length.toLocaleString("en-US")} คิว (${layout === "daily" ? "แท็บรายวัน" : "แท็บรายเดือน"}) กำลังส่ง…` });
+      setStatus({ busy: true, msg: `อ่านได้ ${fmt(rows.length)} คิว (${layout === "daily" ? "แท็บรายวัน" : "แท็บรายเดือน"}) กำลังส่ง…` });
       const res = await fetch("/api/queue-import", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ clinicName: clinicName.trim(), pageIds, rows: rows as SheetBooking[] }),
       });
       const j = await res.json();
       if (!res.ok) throw new Error(j.error || `HTTP ${res.status}`);
-      setStatus({ busy: false, msg: `นำเข้าแล้ว ${j.bookings.toLocaleString("en-US")} คิว เดือน ${j.months.join(", ")}` });
+      setStatus({ busy: false, msg: `นำเข้าแล้ว ${fmt(j.bookings)} คิว เดือน ${j.months.join(", ")}` });
       setFile(null);
       onDone();
     } catch (e) {
@@ -68,49 +110,75 @@ function UploadPanel({ pages, onDone }: { pages: PageItem[]; onDone: () => void 
     }
   };
 
+  const input = "w-full rounded-xl bg-navy-950/60 px-3 py-2 text-sm text-foreground ring-1 ring-white/[0.08] outline-none transition focus:ring-gold-400/50";
+
   return (
-    <div className="bg-navy-900 border border-border rounded-2xl p-5 space-y-3">
-      <h3 className="text-base font-bold text-foreground flex items-center gap-2"><Upload size={16} className="text-gold-400" /> นำเข้าชีตคิว</h3>
-      <p className="text-[13px] text-foreground-muted">
-        ดาวน์โหลดชีตจาก Google Sheets เป็น .xlsx แล้วเลือกที่นี่ ไฟล์ถูกอ่านในเครื่องนี้ ส่งไปแค่ข้อมูลคิว
-        ส่วนเบอร์และชื่อ FB ถูกแปลงเป็นรหัสที่ย้อนกลับไม่ได้ทันทีที่ถึงเซิร์ฟเวอร์ ไม่ถูกเก็บ
-      </p>
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
-        <label className="text-sm text-foreground-muted">ไฟล์ .xlsx
-          <input type="file" accept=".xlsx" onChange={e => pickFile(e.target.files?.[0] ?? null)}
-            className="mt-1 block w-full text-sm text-foreground file:mr-3 file:rounded-lg file:border-0 file:bg-navy-800 file:px-3 file:py-1.5 file:text-foreground" />
-        </label>
-        <label className="text-sm text-foreground-muted">ชื่อคลินิก
-          <input value={clinicName} onChange={e => setClinicName(e.target.value)}
-            className="mt-1 w-full rounded-lg border border-border bg-navy-800 px-3 py-1.5 text-sm text-foreground" />
-        </label>
-        <label className="text-sm text-foreground-muted">เดือนของไฟล์ (ใช้กับชีตแบบแท็บรายวัน)
-          <input type="month" value={month} onChange={e => setMonth(e.target.value)}
-            className="mt-1 w-full rounded-lg border border-border bg-navy-800 px-3 py-1.5 text-sm text-foreground" />
-        </label>
+    <div className="rounded-3xl bg-navy-900 p-5 ring-1 ring-white/[0.06] lg:p-6">
+      <div className="flex items-center justify-between gap-3">
+        <h3 className="flex items-center gap-2 text-base font-bold text-foreground">
+          <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-gold-400/10 text-gold-400"><Upload size={16} /></span>
+          นำเข้าชีตคิว
+        </h3>
+        <span className="hidden items-center gap-1.5 rounded-full bg-emerald-400/10 px-3 py-1 text-[12px] text-emerald-300 sm:inline-flex">
+          <ShieldCheck size={13} /> เบอร์และชื่อถูกแปลงเป็นรหัส ไม่ถูกเก็บ
+        </span>
       </div>
-      <div>
-        <p className="text-sm text-foreground-muted">เพจของคลินิกนี้ (ใช้หาแชทที่ตรงกัน)</p>
-        <input value={query} onChange={e => setQuery(e.target.value)} placeholder="พิมพ์ชื่อเพจเพื่อค้นหา"
-          className="mt-1 w-full lg:w-1/2 rounded-lg border border-border bg-navy-800 px-3 py-1.5 text-sm text-foreground" />
-        <div className="mt-2 flex flex-wrap gap-2">
-          {shown.map(p => {
-            const on = pageIds.includes(p.pageId);
-            return (
-              <button key={p.pageId} onClick={() => setPageIds(on ? pageIds.filter(x => x !== p.pageId) : [...pageIds, p.pageId])}
-                className={`px-3 py-1 rounded-full border text-[13px] max-w-[320px] truncate ${on ? "border-gold-400 text-gold-400 bg-gold-400/10" : "border-border text-foreground-muted hover:text-foreground"}`}>
-                {p.pageName}
-              </button>
-            );
-          })}
+
+      <div className="mt-5 grid grid-cols-1 gap-4 lg:grid-cols-[1fr_1.3fr_auto]">
+        {/* 1 file */}
+        <div className="rounded-2xl bg-white/[0.02] p-4 ring-1 ring-white/[0.05]">
+          <div className="flex items-center gap-2.5"><StepDot n={1} done={step1} active={!step1} /><p className="text-sm font-semibold text-foreground">เลือกไฟล์</p></div>
+          <label className="mt-3 flex cursor-pointer items-center gap-3 rounded-xl border border-dashed border-white/[0.12] px-3 py-3 transition hover:border-gold-400/50">
+            <FileSpreadsheet size={20} className={file ? "text-emerald-300" : "text-foreground-muted"} />
+            <span className="min-w-0 flex-1 truncate text-[13px] text-foreground-muted">{file ? file.name : "เลือกไฟล์ .xlsx ที่ดาวน์โหลดจาก Google Sheets"}</span>
+            <input type="file" accept=".xlsx" className="hidden" onChange={e => pickFile(e.target.files?.[0] ?? null)} />
+          </label>
+          <div className="mt-3 grid grid-cols-2 gap-2">
+            <label className="text-[12px] text-foreground-muted">ชื่อคลินิก
+              <input value={clinicName} onChange={e => setClinicName(e.target.value)} className={`mt-1 ${input}`} />
+            </label>
+            <label className="text-[12px] text-foreground-muted">เดือน (ชีตแบบรายวัน)
+              <input type="month" value={month} onChange={e => setMonth(e.target.value)} className={`mt-1 ${input}`} />
+            </label>
+          </div>
         </div>
-      </div>
-      <div className="flex items-center gap-3">
-        <button onClick={upload} disabled={status.busy}
-          className="px-4 py-2 rounded-xl bg-gold-400 text-navy-950 text-sm font-bold disabled:opacity-50">
-          {status.busy ? <Loader2 size={14} className="animate-spin inline" /> : "นำเข้า"}
-        </button>
-        {status.msg && <p className={`text-sm ${status.error ? "text-rose-300" : "text-foreground-muted"}`}>{status.msg}</p>}
+
+        {/* 2 pages */}
+        <div className="rounded-2xl bg-white/[0.02] p-4 ring-1 ring-white/[0.05]">
+          <div className="flex items-center gap-2.5">
+            <StepDot n={2} done={step2} active={step1 && !step2} />
+            <p className="text-sm font-semibold text-foreground">เลือกเพจของคลินิกนี้</p>
+            {step2 && <span className="ml-auto text-[12px] text-foreground-muted">เลือกแล้ว {pageIds.length} เพจ</span>}
+          </div>
+          <div className="relative mt-3">
+            <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-foreground-muted" />
+            <input value={query} onChange={e => setQuery(e.target.value)} placeholder="พิมพ์ชื่อเพจเพื่อค้นหา" className={`${input} pl-9`} />
+          </div>
+          <div className="mt-3 flex max-h-[92px] flex-wrap gap-1.5 overflow-y-auto">
+            {shown.map(p => {
+              const on = pageIds.includes(p.pageId);
+              return (
+                <button key={p.pageId} onClick={() => setPageIds(on ? pageIds.filter(x => x !== p.pageId) : [...pageIds, p.pageId])}
+                  className={`max-w-[300px] truncate rounded-full px-3 py-1 text-[12px] ring-1 transition ${on ? "bg-gold-400/15 text-gold-300 ring-gold-400/40" : "bg-white/[0.03] text-foreground-muted ring-white/[0.08] hover:text-foreground"}`}>
+                  {on && <Check size={11} className="mr-1 inline" />}{p.pageName}
+                </button>
+              );
+            })}
+            {shown.length === 0 && <p className="text-[12px] text-foreground-muted">พิมพ์ชื่อเพื่อหาเพจ เลือกได้หลายเพจ</p>}
+          </div>
+        </div>
+
+        {/* 3 import */}
+        <div className="flex flex-col justify-between gap-3 rounded-2xl bg-white/[0.02] p-4 ring-1 ring-white/[0.05] lg:w-[220px]">
+          <div className="flex items-center gap-2.5"><StepDot n={3} done={false} active={step1 && step2} /><p className="text-sm font-semibold text-foreground">นำเข้า</p></div>
+          <button onClick={upload} disabled={status.busy}
+            className="flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-gold-400 to-gold-500 px-4 py-2.5 text-sm font-bold text-navy-950 shadow-lg shadow-gold-500/10 transition hover:brightness-110 disabled:opacity-50">
+            {status.busy ? <Loader2 size={15} className="animate-spin" /> : <Upload size={15} />} นำเข้าคิว
+          </button>
+          <p className={`min-h-[18px] text-[12px] leading-snug ${status.error ? "text-rose-300" : "text-foreground-muted"}`}>
+            {status.msg || "ไฟล์ถูกอ่านในเครื่องนี้ ส่งไปแค่ข้อมูลคิว"}
+          </p>
+        </div>
       </div>
     </div>
   );
@@ -141,101 +209,183 @@ export default function QueueMatchPage() {
   const data = result?.data ?? null;
   const loading = result?.key !== key;
   const total = useMemo(() => {
-    const t = { bookings: 0, phone: 0, name: 0, closed: 0, closes: 0, confirmed: 0 };
+    const t = { bookings: 0, phone: 0, name: 0, closed: 0, closes: 0, confirmed: 0, none: 0 };
     for (const c of data?.clinics ?? []) {
       t.bookings += c.bookings; t.phone += c.fromChatPhone; t.name += c.fromChatNameOnly;
-      t.closed += c.fromChatClosed; t.closes += c.chatCloses; t.confirmed += c.chatClosesConfirmed;
+      t.closed += c.fromChatClosed; t.closes += c.chatCloses; t.confirmed += c.chatClosesConfirmed; t.none += c.notFromChat;
     }
     return t;
   }, [data]);
+  const fromChat = total.phone + total.name;
+  const backfill = data?.contacts;
+
+  const funnel = [
+    { label: "คิวในชีต", value: total.bookings, sub: `${data?.clinics.length ?? 0} คลินิก`, cls: "from-sky-400/80 to-sky-500/60" },
+    { label: "มาจากแชท", value: fromChat, sub: `${pct(fromChat, total.bookings)} ของคิว`, cls: "from-violet-400/80 to-violet-500/60" },
+    { label: "ระบบจับได้ว่าปิด", value: total.closed, sub: `${pct(total.closed, fromChat)} ของคิวจากแชท`, cls: "from-emerald-400/80 to-emerald-500/60" },
+  ];
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-foreground flex items-center gap-2"><Link2 size={20} className="text-gold-400" /> จับคู่คิวกับแชท</h1>
-          <p className="text-sm text-foreground-muted mt-1">คิวในชีตคิวไหนมาจากแชทจริง และแชทที่ระบบนับว่าปิดได้ มีคิวจริงรองรับไหม</p>
+    <div className="mx-auto max-w-[1400px] space-y-6">
+      {/* Hero */}
+      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-navy-800 via-navy-900 to-navy-950 p-6 ring-1 ring-white/[0.06] lg:p-7">
+        <div className="pointer-events-none absolute -left-24 -top-24 h-72 w-72 rounded-full bg-violet-500/10 blur-3xl" />
+        <div className="pointer-events-none absolute -right-20 -bottom-24 h-72 w-72 rounded-full bg-gold-400/10 blur-3xl" />
+        <div className="relative flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
+          <div>
+            <p className="inline-flex items-center gap-1.5 rounded-full bg-white/[0.06] px-3 py-1 text-[12px] text-foreground-muted">
+              <Link2 size={12} className="text-gold-400" /> ชีตคิว × แชท Pancake
+            </p>
+            <h1 className="mt-3 text-[28px] font-bold tracking-tight text-foreground">จับคู่คิวกับแชท</h1>
+            <p className="mt-1 max-w-xl text-sm text-foreground-muted">
+              คิวไหนมาจากแชทจริง และแชทที่ระบบนับว่าปิดได้ มีคิวจริงในชีตรองรับไหม
+            </p>
+          </div>
+          <div className="flex items-center gap-3">
+            <div className="rounded-2xl bg-white/[0.04] px-4 py-2.5 ring-1 ring-white/[0.06]">
+              <p className="text-[12px] text-foreground-muted">เดือน</p>
+              <input type="month" value={month} onChange={e => setMonth(e.target.value)}
+                className="bg-transparent text-sm font-semibold text-foreground outline-none [color-scheme:dark]" />
+            </div>
+            {backfill && (
+              <div className="rounded-2xl bg-white/[0.04] px-4 py-2.5 ring-1 ring-white/[0.06]">
+                <p className="text-[12px] text-foreground-muted">ย้อนอ่านแชทเก่า</p>
+                <p className="text-sm font-semibold text-foreground">{backfill.pagesDone}/{backfill.pagesTotal} เพจ · {fmt(backfill.chats)} แชท</p>
+              </div>
+            )}
+          </div>
         </div>
-        <input type="month" value={month} onChange={e => setMonth(e.target.value)}
-          className="rounded-lg border border-border bg-navy-800 px-3 py-1.5 text-sm text-foreground" />
       </div>
 
       <UploadPanel pages={pages} onDone={() => setReload(n => n + 1)} />
 
-      {result?.error && <div className="p-4 rounded-xl border border-rose-500/30 bg-rose-500/10 text-base text-rose-300">{result.error}</div>}
-      {loading && !data && <div className="flex items-center gap-2 text-foreground-muted text-base"><Loader2 size={16} className="animate-spin" /> กำลังโหลด…</div>}
+      {result?.error && <div className="rounded-2xl bg-rose-500/10 p-4 text-sm text-rose-300 ring-1 ring-rose-500/30">{result.error}</div>}
+      {loading && !data && <div className="flex items-center gap-2 text-sm text-foreground-muted"><Loader2 size={16} className="animate-spin" /> กำลังโหลด…</div>}
 
       {data && (
-        <div className={`space-y-4 ${loading ? "opacity-60" : ""}`}>
-          {data.contacts && (
-            <p className="text-[13px] text-foreground-muted">
-              มีรหัสติดต่อจากแชทแล้ว {data.contacts.chats.toLocaleString("en-US")} แชท
-              {data.contacts.pagesTotal > 0 && ` · ย้อนอ่านแชทเก่าเสร็จ ${data.contacts.pagesDone}/${data.contacts.pagesTotal} เพจ`}
-              {" "}(ถ้ายังย้อนอ่านไม่เสร็จ ตัวเลข &quot;มาจากแชท&quot; จะต่ำกว่าความจริง)
-            </p>
-          )}
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-            {[
-              { label: "คิวในชีต", value: total.bookings.toLocaleString("en-US"), sub: `${data.clinics.length} คลินิก` },
-              { label: "มาจากแชท (เบอร์ตรง)", value: pct(total.phone, total.bookings), sub: `+${pct(total.name, total.bookings)} จากชื่อ FB` },
-              { label: "แชทที่ระบบจับได้ว่าปิด", value: pct(total.closed, total.phone + total.name), sub: "ของคิวที่มาจากแชท" },
-              { label: "ปิดในแชทแล้วมีคิวจริง", value: pct(total.confirmed, total.closes), sub: `${total.confirmed.toLocaleString("en-US")} จาก ${total.closes.toLocaleString("en-US")} แชทที่ปิด` },
-            ].map(k => (
-              <div key={k.label} className="rounded-2xl border border-border bg-navy-900 px-4 py-3">
-                <p className="text-[13px] text-foreground-muted font-medium">{k.label}</p>
-                <p className="text-2xl font-bold text-gold-400 leading-tight">{k.value}</p>
-                <p className="text-[13px] text-foreground-muted">{k.sub}</p>
+        <div className={`space-y-6 transition-opacity ${loading ? "opacity-60" : ""}`}>
+          <div className="grid grid-cols-1 gap-4 xl:grid-cols-[1.5fr_1fr]">
+            {/* Funnel */}
+            <div className="rounded-3xl bg-navy-900 p-5 ring-1 ring-white/[0.06] lg:p-6">
+              <div className="flex items-baseline justify-between">
+                <h3 className="text-base font-bold text-foreground">คิวเดินทางมาจากไหน</h3>
+                <span className="text-[12px] text-foreground-muted">{thaiMonth(data.month)}</span>
               </div>
-            ))}
-          </div>
-
-          <div className="overflow-x-auto bg-navy-900 border border-border rounded-2xl">
-            <table className="w-full text-left">
-              <thead>
-                <tr className="border-b border-border text-[13px] text-foreground-muted">
-                  <th className="px-3 py-2.5 font-bold min-w-[180px]">คลินิก</th>
-                  <th className="px-3 py-2.5 font-bold text-right">คิว</th>
-                  <th className="px-3 py-2.5 font-bold text-right">มีเบอร์</th>
-                  <th className="px-3 py-2.5 font-bold text-right">มาจากแชท (เบอร์)</th>
-                  <th className="px-3 py-2.5 font-bold text-right">(ชื่อ FB)</th>
-                  <th className="px-3 py-2.5 font-bold text-right">ระบบจับได้ว่าปิด</th>
-                  <th className="px-3 py-2.5 font-bold text-right">ไม่พบแชท</th>
-                  <th className="px-3 py-2.5 font-bold text-right">แชทที่ปิดเดือนนี้</th>
-                  <th className="px-3 py-2.5 font-bold text-right">มีคิวจริง</th>
-                </tr>
-              </thead>
-              <tbody>
-                {data.clinics.map(c => {
-                  const matched = c.fromChatPhone + c.fromChatNameOnly;
+              <div className="mt-5 space-y-3">
+                {funnel.map(f => {
+                  const w = total.bookings ? Math.max(8, (f.value / total.bookings) * 100) : 8;
                   return (
-                    <tr key={c.clinicKey} className="border-b border-border/50 text-sm">
-                      <td className="px-3 py-2.5 font-semibold text-foreground">{c.clinicName}</td>
-                      <td className="px-3 py-2.5 text-right">{c.bookings.toLocaleString("en-US")}</td>
-                      <td className="px-3 py-2.5 text-right">{pct(c.withPhone, c.bookings)}</td>
-                      <td className="px-3 py-2.5 text-right">{c.fromChatPhone} <span className="text-foreground-muted">({pct(c.fromChatPhone, c.bookings)})</span></td>
-                      <td className="px-3 py-2.5 text-right">{c.fromChatNameOnly}</td>
-                      <td className="px-3 py-2.5 text-right">{c.fromChatClosed} <span className="text-foreground-muted">({pct(c.fromChatClosed, matched)})</span></td>
-                      <td className="px-3 py-2.5 text-right">{c.notFromChat}</td>
-                      <td className="px-3 py-2.5 text-right">{c.chatCloses}</td>
-                      <td className="px-3 py-2.5 text-right">{c.chatClosesConfirmed} <span className="text-foreground-muted">({pct(c.chatClosesConfirmed, c.chatCloses)})</span></td>
-                    </tr>
+                    <div key={f.label} className="flex items-center gap-4">
+                      <p className="w-[120px] shrink-0 text-[13px] text-foreground-muted">{f.label}</p>
+                      <div className="relative h-11 flex-1">
+                        <div className={`flex h-full items-center rounded-xl bg-gradient-to-r ${f.cls} px-3 transition-all duration-700`} style={{ width: `${w}%` }}>
+                          <span className="text-[15px] font-bold text-white drop-shadow">{fmt(f.value)}</span>
+                        </div>
+                      </div>
+                      <p className="w-[150px] shrink-0 text-right text-[12px] text-foreground-muted">{f.sub}</p>
+                    </div>
                   );
                 })}
-                {data.clinics.length === 0 && (
-                  <tr><td colSpan={9} className="px-3 py-6 text-center text-sm text-foreground-muted">ยังไม่มีชีตคิวของเดือนนี้ นำเข้าจากกล่องด้านบน</td></tr>
-                )}
-              </tbody>
-            </table>
+              </div>
+              <div className="mt-5 flex flex-wrap gap-x-5 gap-y-1 border-t border-white/[0.05] pt-4 text-[12px] text-foreground-muted">
+                <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-violet-400" /> เบอร์ตรง {fmt(total.phone)}</span>
+                <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-violet-300/50" /> ชื่อ FB ตรง {fmt(total.name)}</span>
+                <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-white/20" /> ไม่พบแชท {fmt(total.none)}</span>
+              </div>
+            </div>
+
+            {/* Gauges */}
+            <div className="grid grid-cols-2 gap-4">
+              {[
+                { label: "คิวที่มาจากแชท", v: ratio(fromChat, total.bookings), color: "text-violet-400", sub: `${fmt(fromChat)} จาก ${fmt(total.bookings)} คิว` },
+                { label: "ปิดในแชทแล้วมีคิวจริง", v: ratio(total.confirmed, total.closes), color: "text-emerald-400", sub: `${fmt(total.confirmed)} จาก ${fmt(total.closes)} แชทที่ปิด` },
+              ].map(g => (
+                <div key={g.label} className="flex flex-col items-center justify-center rounded-3xl bg-navy-900 p-5 text-center ring-1 ring-white/[0.06]">
+                  <p className="text-[13px] text-foreground-muted">{g.label}</p>
+                  <div className="relative mt-2">
+                    <Gauge value={g.v} color={g.color} />
+                    <p className="absolute inset-x-0 bottom-0 text-[24px] font-bold leading-none text-foreground">{Math.round(g.v * 100)}%</p>
+                  </div>
+                  <p className="mt-2 text-[12px] text-foreground-muted">{g.sub}</p>
+                </div>
+              ))}
+              <div className="col-span-2 flex items-start gap-2.5 rounded-2xl bg-white/[0.02] p-4 text-[12px] leading-relaxed text-foreground-muted ring-1 ring-white/[0.05]">
+                <Info size={14} className="mt-0.5 shrink-0 text-gold-400" />
+                <p>ตัวขวาบอกว่าตัวเลข &quot;ปิดได้&quot; ของระบบเชื่อได้แค่ไหน ถ้าต่ำ แปลว่าแชทที่ระบบนับว่าปิดหลายแชทไม่มีคิวจริงในชีต</p>
+              </div>
+            </div>
           </div>
 
-          <div className="p-3 rounded-xl border border-border bg-navy-900 text-[13px] text-foreground-muted flex gap-2">
-            <Info size={14} className="shrink-0 mt-0.5" />
-            <div>
-              <p>• จับคู่ด้วยเบอร์โทรก่อน (แน่นอน) แล้วค่อยใช้ชื่อ FB (น่าจะใช่) และนับเฉพาะแชทในเพจของคลินิกนั้น</p>
-              <p>• &quot;ไม่พบแชท&quot; = ลูกค้า walk-in, โทรมา, LINE, ลูกค้าเก่า หรือแชทที่ไม่มีเบอร์และชื่อไม่ตรง</p>
-              <p>• &quot;มีคิวจริง&quot; นับแชทที่ระบบบอกว่าปิด แล้วเจอลูกค้าคนเดียวกันในชีตคิวของคลินิกนั้น (เดือนไหนก็ได้)</p>
-              <p>• ไม่เก็บเบอร์หรือชื่อลูกค้า เก็บแค่รหัสที่ย้อนกลับไม่ได้ ใช้รหัสเดียวกันนี้ต่อ POS หรือบิลได้ในอนาคต</p>
+          {/* Per clinic */}
+          <div className="overflow-hidden rounded-3xl bg-navy-900 ring-1 ring-white/[0.06]">
+            <div className="flex items-center justify-between px-5 pt-5 lg:px-6">
+              <h3 className="text-base font-bold text-foreground">แยกตามคลินิก</h3>
+              <div className="hidden gap-4 text-[12px] text-foreground-muted md:flex">
+                <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-violet-400" /> เบอร์ตรง</span>
+                <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-violet-300/50" /> ชื่อ FB</span>
+                <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-white/10" /> ไม่พบแชท</span>
+              </div>
             </div>
+            <div className="mt-3 overflow-x-auto">
+              <table className="w-full text-left">
+                <thead>
+                  <tr className="text-[12px] text-foreground-muted">
+                    <th className="px-5 py-2.5 font-medium lg:px-6">คลินิก</th>
+                    <th className="px-3 py-2.5 text-right font-medium">คิว</th>
+                    <th className="min-w-[220px] px-3 py-2.5 font-medium">คิวมาจากแชท</th>
+                    <th className="px-3 py-2.5 text-right font-medium">ระบบจับได้ว่าปิด</th>
+                    <th className="min-w-[180px] px-3 py-2.5 font-medium">ปิดในแชทแล้วมีคิวจริง</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {data.clinics.map(c => {
+                    const matched = c.fromChatPhone + c.fromChatNameOnly;
+                    const conf = ratio(c.chatClosesConfirmed, c.chatCloses);
+                    return (
+                      <tr key={c.clinicKey} className="border-t border-white/[0.04] text-sm transition hover:bg-white/[0.02]">
+                        <td className="px-5 py-3 lg:px-6">
+                          <p className="font-semibold text-foreground">{c.clinicName}</p>
+                          <p className="text-[12px] text-foreground-muted">มีเบอร์ {pct(c.withPhone, c.bookings)}</p>
+                        </td>
+                        <td className="px-3 py-3 text-right font-semibold text-foreground">{fmt(c.bookings)}</td>
+                        <td className="px-3 py-3">
+                          <div className="flex items-center gap-3">
+                            <Bar total={c.bookings} parts={[{ v: c.fromChatPhone, cls: "bg-violet-400" }, { v: c.fromChatNameOnly, cls: "bg-violet-300/50" }]} />
+                            <span className="w-11 shrink-0 text-right text-[13px] font-semibold text-foreground">{pct(matched, c.bookings)}</span>
+                          </div>
+                        </td>
+                        <td className="px-3 py-3 text-right">
+                          <span className="text-foreground">{fmt(c.fromChatClosed)}</span>
+                          <span className="ml-1 text-[12px] text-foreground-muted">({pct(c.fromChatClosed, matched)})</span>
+                        </td>
+                        <td className="px-3 py-3">
+                          <div className="flex items-center gap-2.5">
+                            <span className={`rounded-full px-2 py-0.5 text-[12px] font-semibold ${c.chatCloses === 0 ? "bg-white/[0.05] text-foreground-muted" : conf >= 0.7 ? "bg-emerald-400/15 text-emerald-300" : conf >= 0.4 ? "bg-amber-400/15 text-amber-200" : "bg-rose-400/15 text-rose-300"}`}>
+                              {pct(c.chatClosesConfirmed, c.chatCloses)}
+                            </span>
+                            <span className="text-[12px] text-foreground-muted">{fmt(c.chatClosesConfirmed)}/{fmt(c.chatCloses)} แชท</span>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                  {data.clinics.length === 0 && (
+                    <tr><td colSpan={5} className="px-6 py-10 text-center text-sm text-foreground-muted">ยังไม่มีชีตคิวของเดือนนี้ นำเข้าจากกล่องด้านบน</td></tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 text-[12px] leading-relaxed text-foreground-muted md:grid-cols-2 xl:grid-cols-4">
+            {[
+              "จับคู่ด้วยเบอร์โทรก่อน (แน่นอน) แล้วค่อยใช้ชื่อ FB (น่าจะใช่) และนับเฉพาะแชทในเพจของคลินิกนั้น",
+              "\"ไม่พบแชท\" คือ walk-in โทรมา LINE ลูกค้าเก่า หรือแชทที่ไม่มีเบอร์และชื่อไม่ตรง",
+              "\"มีคิวจริง\" คือแชทที่ระบบบอกว่าปิด แล้วเจอลูกค้าคนเดียวกันในชีตคิวของคลินิกนั้น",
+              "ไม่เก็บเบอร์หรือชื่อลูกค้า เก็บแค่รหัสที่ย้อนกลับไม่ได้ ใช้รหัสเดียวกันต่อ POS ได้ในอนาคต",
+            ].map(t => (
+              <div key={t} className="rounded-2xl bg-white/[0.02] p-4 ring-1 ring-white/[0.05]">{t}</div>
+            ))}
           </div>
         </div>
       )}

@@ -2,7 +2,10 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { AlertTriangle, CalendarClock, CheckCircle2, Circle, ListChecks, Loader2, MessageCircle, Megaphone, Server } from "lucide-react";
+import {
+  AlertOctagon, ArrowUpRight, CalendarClock, Check, ChevronDown, Clock, Loader2,
+  Megaphone, MessageCircle, Server, Sparkles,
+} from "lucide-react";
 
 // ── Types (mirror /api/actions) ──────────────────────────────────────────────
 type Level = "urgent" | "today" | "routine";
@@ -22,46 +25,104 @@ const WHO_LABEL: Record<Who, string> = {
   owner: "เจ้าของ", accountOwner: "ผู้ดูแลลูกค้า", ads: "คนยิงแอด",
   chatLead: "หัวหน้าแอดมิน", chatAdmin: "แอดมิน", tech: "ทีมระบบ",
 };
-const LEVEL: Record<Level, { label: string; note: string; tone: string }> = {
-  urgent: { label: "ด่วน", note: "ทำก่อนเที่ยง", tone: "border-rose-500/40 bg-rose-500/10 text-rose-300" },
-  today: { label: "วันนี้", note: "ให้เสร็จก่อนเลิกงาน", tone: "border-amber-500/40 bg-amber-500/10 text-amber-200" },
-  routine: { label: "งานประจำ", note: "ทำตามรอบ", tone: "border-sky-500/40 bg-sky-500/10 text-sky-200" },
+const WHO_ORDER: Who[] = ["owner", "accountOwner", "ads", "chatLead", "chatAdmin", "tech"];
+
+const LEVEL_STYLE: Record<Level, { label: string; note: string; dot: string; bar: string; text: string; soft: string }> = {
+  urgent: { label: "ด่วน", note: "ก่อนเที่ยง", dot: "bg-rose-400", bar: "bg-rose-400", text: "text-rose-300", soft: "bg-rose-400/10" },
+  today: { label: "วันนี้", note: "ก่อนเลิกงาน", dot: "bg-amber-400", bar: "bg-amber-400", text: "text-amber-200", soft: "bg-amber-400/10" },
+  routine: { label: "งานประจำ", note: "ตามรอบ", dot: "bg-sky-400", bar: "bg-sky-400", text: "text-sky-200", soft: "bg-sky-400/10" },
 };
-const AREA_ICON: Record<Area, typeof Megaphone> = {
-  ads: Megaphone, chat: MessageCircle, data: Server, routine: CalendarClock,
+const AREA: Record<Area, { icon: typeof Megaphone; label: string }> = {
+  ads: { icon: Megaphone, label: "แอด" },
+  chat: { icon: MessageCircle, label: "แชท" },
+  data: { icon: Server, label: "ข้อมูล" },
+  routine: { icon: CalendarClock, label: "งานประจำ" },
 };
 
-// Ticks are kept per browser and per day, so a fresh list shows every morning.
 const doneKey = (day: string) => `actions-done-${day}`;
+const TH_DAYS = ["อาทิตย์", "จันทร์", "อังคาร", "พุธ", "พฤหัสบดี", "ศุกร์", "เสาร์"];
+const TH_MONTHS = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
+const thaiDate = (ymd: string) => {
+  const d = new Date(`${ymd}T00:00:00Z`);
+  return `วัน${TH_DAYS[d.getUTCDay()]}ที่ ${d.getUTCDate()} ${TH_MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear() + 543}`;
+};
 
-function ActionCard({ item, done, onToggle }: { item: ActionItem; done: boolean; onToggle: () => void }) {
-  const Icon = AREA_ICON[item.area];
+// ── Progress ring ────────────────────────────────────────────────────────────
+function Ring({ done, total }: { done: number; total: number }) {
+  const r = 26, c = 2 * Math.PI * r, p = total ? done / total : 0;
   return (
-    <div className={`rounded-2xl border border-border bg-navy-900 p-4 ${done ? "opacity-50" : ""}`}>
-      <div className="flex items-start gap-3">
-        <button onClick={onToggle} className="mt-0.5 shrink-0 text-foreground-muted hover:text-gold-400" aria-label={done ? "ยกเลิกว่าเสร็จแล้ว" : "ทำเสร็จแล้ว"}>
-          {done ? <CheckCircle2 size={20} className="text-emerald-400" /> : <Circle size={20} />}
-        </button>
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <Icon size={15} className="text-gold-400 shrink-0" />
-            <p className={`text-base font-bold text-foreground ${done ? "line-through" : ""}`}>{item.title}</p>
-          </div>
-          {item.pageName && (
-            <p className="text-sm text-foreground mt-0.5 truncate" title={item.pageName}>
-              {item.pageId ? <Link href={`/journey?pages=${item.pageId}`} className="hover:text-gold-400">{item.pageName}</Link> : item.pageName}
-            </p>
-          )}
-          <p className="text-[13px] text-foreground-muted mt-1">{item.evidence}</p>
-          <ul className="mt-2 space-y-0.5">
-            {item.todo.map(t => <li key={t} className="text-sm text-foreground">• {t}</li>)}
-          </ul>
-        </div>
-        <div className="shrink-0 text-right">
-          <p className="text-sm font-semibold text-gold-400 whitespace-nowrap">{item.due}</p>
-          <p className="text-[13px] text-foreground-muted whitespace-nowrap">{WHO_LABEL[item.who]}</p>
-        </div>
+    <div className="relative h-16 w-16 shrink-0">
+      <svg viewBox="0 0 64 64" className="h-16 w-16 -rotate-90">
+        <circle cx="32" cy="32" r={r} fill="none" stroke="currentColor" strokeWidth="6" className="text-white/[0.06]" />
+        <circle cx="32" cy="32" r={r} fill="none" stroke="currentColor" strokeWidth="6" strokeLinecap="round"
+          strokeDasharray={`${c * p} ${c}`} className="text-emerald-400 transition-all duration-500" />
+      </svg>
+      <div className="absolute inset-0 flex flex-col items-center justify-center leading-none">
+        <span className="text-base font-bold text-foreground">{done}</span>
+        <span className="text-[10px] text-foreground-muted">/{total}</span>
       </div>
+    </div>
+  );
+}
+
+// ── One task row ─────────────────────────────────────────────────────────────
+function TaskRow({ item, done, onToggle }: { item: ActionItem; done: boolean; onToggle: () => void }) {
+  const [open, setOpen] = useState(false);
+  const L = LEVEL_STYLE[item.level];
+  const Icon = AREA[item.area].icon;
+  return (
+    <div className={`group relative overflow-hidden rounded-2xl bg-white/[0.025] ring-1 ring-white/[0.06] transition hover:bg-white/[0.04] hover:ring-white/[0.1] ${done ? "opacity-45" : ""}`}>
+      <span className={`absolute left-0 top-0 h-full w-[3px] ${L.bar}`} />
+      <div className="flex items-start gap-3.5 py-3.5 pl-5 pr-4">
+        <button onClick={onToggle} aria-label={done ? "ยกเลิกว่าเสร็จแล้ว" : "ทำเสร็จแล้ว"}
+          className={`mt-0.5 flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full border transition ${
+            done ? "border-emerald-400 bg-emerald-400 text-navy-950" : "border-white/20 text-transparent hover:border-emerald-400/70 hover:text-emerald-400/70"}`}>
+          <Check size={13} strokeWidth={3} />
+        </button>
+
+        <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${L.soft}`}>
+          <Icon size={17} className={L.text} />
+        </div>
+
+        <button onClick={() => setOpen(o => !o)} className="min-w-0 flex-1 text-left">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+            <p className={`text-[15px] font-semibold text-foreground ${done ? "line-through decoration-white/40" : ""}`}>{item.title}</p>
+            {item.pageName && <span className="truncate text-[13px] text-foreground-muted max-w-[340px]" title={item.pageName}>· {item.pageName}</span>}
+          </div>
+          <p className="mt-1 text-[13px] leading-relaxed text-foreground-muted">{item.evidence}</p>
+        </button>
+
+        <div className="flex shrink-0 flex-col items-end gap-1.5">
+          <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[12px] font-medium ${L.soft} ${L.text}`}>
+            <Clock size={11} /> {item.due}
+          </span>
+          <span className="rounded-full bg-white/[0.05] px-2.5 py-0.5 text-[12px] text-foreground-muted">{WHO_LABEL[item.who]}</span>
+        </div>
+
+        <button onClick={() => setOpen(o => !o)} aria-label="ดูขั้นตอน"
+          className="mt-1 shrink-0 rounded-lg p-1 text-foreground-muted transition hover:bg-white/[0.06] hover:text-foreground">
+          <ChevronDown size={16} className={`transition-transform ${open ? "rotate-180" : ""}`} />
+        </button>
+      </div>
+
+      {open && (
+        <div className="mx-5 mb-4 ml-[76px] rounded-xl bg-navy-950/60 px-4 py-3 ring-1 ring-white/[0.05]">
+          <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-foreground-muted">ต้องทำ</p>
+          <ol className="space-y-1.5">
+            {item.todo.map((t, i) => (
+              <li key={t} className="flex gap-2.5 text-[13px] text-foreground">
+                <span className="mt-px flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full bg-white/[0.07] text-[11px] text-foreground-muted">{i + 1}</span>
+                {t}
+              </li>
+            ))}
+          </ol>
+          {item.pageId && (
+            <Link href={`/journey?pages=${item.pageId}`} className="mt-3 inline-flex items-center gap-1 text-[12px] text-gold-400 hover:text-gold-300">
+              ดูแชทและลูกค้าของเพจนี้ <ArrowUpRight size={12} />
+            </Link>
+          )}
+        </div>
+      )}
     </div>
   );
 }
@@ -97,66 +158,153 @@ export default function ActionsPage() {
     try { localStorage.setItem(doneKey(data.today), JSON.stringify(next)); } catch { /* ignore */ }
   };
 
-  const items = useMemo(() => (data?.items ?? []).filter(i => who === "all" || i.who === who), [data, who]);
+  const all = useMemo(() => data?.items ?? [], [data]);
+  const items = useMemo(() => all.filter(i => who === "all" || i.who === who), [all, who]);
+  const tasks = items.filter(i => i.level !== "routine");
+  const routine = items.filter(i => i.level === "routine");
+  const doneCount = items.filter(i => done[i.id]).length;
   const whoCounts = useMemo(() => {
     const c: Partial<Record<Who, number>> = {};
-    for (const i of data?.items ?? []) if (i.level !== "routine") c[i.who] = (c[i.who] ?? 0) + 1;
+    for (const i of all) if (i.level !== "routine" && !done[i.id]) c[i.who] = (c[i.who] ?? 0) + 1;
     return c;
-  }, [data]);
+  }, [all, done]);
+  const topPages = useMemo(() => {
+    const m = new Map<string, { name: string; n: number; urgent: number }>();
+    for (const i of all) {
+      if (!i.pageId || done[i.id]) continue;
+      const e = m.get(i.pageId) ?? { name: i.pageName, n: 0, urgent: 0 };
+      e.n++; if (i.level === "urgent") e.urgent++;
+      m.set(i.pageId, e);
+    }
+    return [...m.values()].sort((a, b) => b.urgent - a.urgent || b.n - a.n).slice(0, 6);
+  }, [all, done]);
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-foreground flex items-center gap-2"><ListChecks size={20} className="text-gold-400" /> งานวันนี้</h1>
-        <p className="text-sm text-foreground-muted mt-1">
-          ระบบเช็กทุกบัญชีให้ทุกเช้า แล้วบอกว่าใครต้องทำอะไร ภายในกี่โมง
-          {data && <> · ตัวเลขแอดของวันที่ {data.adsDay} เทียบกับ 7 วันก่อนหน้า</>}
-        </p>
+    <div className="mx-auto max-w-[1400px] space-y-6">
+      {/* Hero */}
+      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-navy-800 via-navy-900 to-navy-950 p-6 ring-1 ring-white/[0.06] lg:p-7">
+        <div className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full bg-gold-400/10 blur-3xl" />
+        <div className="relative flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
+          <div>
+            <p className="inline-flex items-center gap-1.5 rounded-full bg-white/[0.06] px-3 py-1 text-[12px] text-foreground-muted">
+              <Sparkles size={12} className="text-gold-400" /> {data ? thaiDate(data.today) : "กำลังโหลด"}
+            </p>
+            <h1 className="mt-3 text-[28px] font-bold tracking-tight text-foreground">งานวันนี้</h1>
+            <p className="mt-1 max-w-xl text-sm text-foreground-muted">
+              ระบบเช็กทุกบัญชีให้ตอนเช้า แล้วบอกว่าใครต้องทำอะไร ภายในกี่โมง
+              {data && <> · ตัวเลขแอดของ {data.adsDay} เทียบ 7 วันก่อนหน้า</>}
+            </p>
+          </div>
+          {data && (
+            <div className="flex items-center gap-3">
+              {(["urgent", "today"] as Level[]).map(l => (
+                <div key={l} className="min-w-[118px] rounded-2xl bg-white/[0.04] px-4 py-3 ring-1 ring-white/[0.06]">
+                  <p className="flex items-center gap-1.5 text-[12px] text-foreground-muted">
+                    <span className={`h-1.5 w-1.5 rounded-full ${LEVEL_STYLE[l].dot}`} /> {LEVEL_STYLE[l].label}
+                  </p>
+                  <p className="mt-1 text-[28px] font-bold leading-none text-foreground">
+                    {all.filter(i => i.level === l && !done[i.id]).length}
+                  </p>
+                  <p className="mt-1 text-[11px] text-foreground-muted">{LEVEL_STYLE[l].note}</p>
+                </div>
+              ))}
+              <div className="flex items-center gap-3 rounded-2xl bg-white/[0.04] py-2 pl-2 pr-4 ring-1 ring-white/[0.06]">
+                <Ring done={doneCount} total={items.length} />
+                <div>
+                  <p className="text-[12px] text-foreground-muted">ทำเสร็จ</p>
+                  <p className="text-sm font-semibold text-foreground">{items.length ? Math.round((doneCount / items.length) * 100) : 0}%</p>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
       </div>
 
-      {result?.error && <div className="p-4 rounded-xl border border-rose-500/30 bg-rose-500/10 text-base text-rose-300">{result.error}</div>}
-      {!result && <div className="flex items-center gap-2 text-foreground-muted text-base"><Loader2 size={16} className="animate-spin" /> กำลังโหลด…</div>}
+      {result?.error && <div className="rounded-2xl bg-rose-500/10 p-4 text-sm text-rose-300 ring-1 ring-rose-500/30">{result.error}</div>}
+      {!result && <div className="flex items-center gap-2 text-sm text-foreground-muted"><Loader2 size={16} className="animate-spin" /> กำลังโหลด…</div>}
 
       {data && (
         <>
-          <div className="grid grid-cols-3 gap-3">
-            {(["urgent", "today", "routine"] as Level[]).map(l => (
-              <div key={l} className={`rounded-2xl border px-4 py-3 ${LEVEL[l].tone}`}>
-                <p className="text-[13px] font-medium">{LEVEL[l].label} · {LEVEL[l].note}</p>
-                <p className="text-2xl font-bold leading-tight">{data.counts[l]}</p>
-              </div>
-            ))}
+          {/* Role switcher */}
+          <div className="flex w-fit flex-wrap gap-1 rounded-2xl bg-white/[0.03] p-1 ring-1 ring-white/[0.06]">
+            {(["all", ...WHO_ORDER] as const).map(w => {
+              const on = who === w;
+              const n = w === "all" ? undefined : whoCounts[w];
+              return (
+                <button key={w} onClick={() => setWho(w)}
+                  className={`flex items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-[13px] transition ${
+                    on ? "bg-gold-400 font-semibold text-navy-950 shadow-sm" : "text-foreground-muted hover:bg-white/[0.05] hover:text-foreground"}`}>
+                  {w === "all" ? "ทุกตำแหน่ง" : WHO_LABEL[w]}
+                  {n ? <span className={`rounded-full px-1.5 text-[11px] ${on ? "bg-navy-950/15" : "bg-white/[0.08]"}`}>{n}</span> : null}
+                </button>
+              );
+            })}
           </div>
 
-          <div className="flex flex-wrap gap-2">
-            {(["all", "owner", "accountOwner", "ads", "chatLead", "chatAdmin", "tech"] as const).map(w => (
-              <button key={w} onClick={() => setWho(w)}
-                className={`px-3 py-1.5 rounded-full border text-sm ${who === w ? "border-gold-400 text-gold-400 bg-gold-400/10" : "border-border text-foreground-muted hover:text-foreground"}`}>
-                {w === "all" ? "ทุกคน" : WHO_LABEL[w]}{w !== "all" && whoCounts[w] ? ` (${whoCounts[w]})` : ""}
-              </button>
-            ))}
-          </div>
-
-          {(["urgent", "today", "routine"] as Level[]).map(l => {
-            const list = items.filter(i => i.level === l);
-            if (!list.length) return null;
-            return (
-              <section key={l} className="space-y-2">
-                <h2 className="text-base font-bold text-foreground">{LEVEL[l].label} <span className="text-foreground-muted font-normal text-sm">· {LEVEL[l].note}</span></h2>
-                {list.map(i => <ActionCard key={i.id} item={i} done={!!done[i.id]} onToggle={() => toggle(i.id)} />)}
-              </section>
-            );
-          })}
-
-          {items.length === 0 && <p className="text-base text-foreground-muted">ไม่มีงานค้างสำหรับคนกลุ่มนี้</p>}
-
-          <div className="p-3 rounded-xl border border-border bg-navy-900 text-[13px] text-foreground-muted flex gap-2">
-            <AlertTriangle size={14} className="shrink-0 mt-0.5" />
-            <div>
-              <p>• ทุกงานมาจากกฎที่ตั้งไว้ ไม่ได้ให้ AI เดา และแสดงตัวเลขที่ทำให้งานนั้นขึ้นมา</p>
-              <p>• ยังไม่ได้ผูกผู้ดูแลรายบัญชี จึงแบ่งงานตามตำแหน่งไปก่อน</p>
-              <p>• ติ๊กว่าเสร็จจะจำไว้เฉพาะในเครื่องนี้ และเริ่มใหม่ทุกวัน</p>
+          <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
+            {/* Tasks */}
+            <div className="space-y-6">
+              {(["urgent", "today"] as Level[]).map(l => {
+                const list = tasks.filter(i => i.level === l);
+                if (!list.length) return null;
+                return (
+                  <section key={l} className="space-y-2.5">
+                    <div className="flex items-baseline gap-2 px-1">
+                      <span className={`h-2 w-2 rounded-full ${LEVEL_STYLE[l].dot}`} />
+                      <h2 className="text-sm font-semibold text-foreground">{LEVEL_STYLE[l].label}</h2>
+                      <span className="text-[12px] text-foreground-muted">{LEVEL_STYLE[l].note} · {list.length} งาน</span>
+                    </div>
+                    {list.map(i => <TaskRow key={i.id} item={i} done={!!done[i.id]} onToggle={() => toggle(i.id)} />)}
+                  </section>
+                );
+              })}
+              {tasks.length === 0 && (
+                <div className="flex flex-col items-center gap-2 rounded-3xl bg-white/[0.02] py-14 ring-1 ring-white/[0.06]">
+                  <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-400/10"><Check className="text-emerald-400" /></div>
+                  <p className="text-sm text-foreground">ไม่มีงานค้างสำหรับตำแหน่งนี้</p>
+                </div>
+              )}
             </div>
+
+            {/* Side: today's schedule + pages to watch */}
+            <aside className="space-y-4">
+              <div className="rounded-3xl bg-white/[0.025] p-5 ring-1 ring-white/[0.06]">
+                <h3 className="flex items-center gap-2 text-sm font-semibold text-foreground"><CalendarClock size={15} className="text-sky-300" /> ตารางวันนี้</h3>
+                <ol className="relative mt-4 space-y-4 border-l border-white/[0.08] pl-5">
+                  {routine.map(r => (
+                    <li key={r.id} className="relative">
+                      <button onClick={() => toggle(r.id)} aria-label="ทำเสร็จแล้ว"
+                        className={`absolute -left-[27px] top-0.5 h-3.5 w-3.5 rounded-full ring-4 ring-navy-950 ${done[r.id] ? "bg-emerald-400" : "bg-sky-400"}`} />
+                      <p className="text-[12px] font-semibold text-sky-200">{r.due} <span className="font-normal text-foreground-muted">· {WHO_LABEL[r.who]}</span></p>
+                      <p className={`mt-0.5 text-[13px] text-foreground ${done[r.id] ? "line-through opacity-50" : ""}`}>{r.title}</p>
+                      <p className="mt-0.5 text-[12px] text-foreground-muted">{r.todo.join(" · ")}</p>
+                    </li>
+                  ))}
+                  {routine.length === 0 && <li className="text-[13px] text-foreground-muted">ไม่มีงานประจำของตำแหน่งนี้วันนี้</li>}
+                </ol>
+              </div>
+
+              {topPages.length > 0 && (
+                <div className="rounded-3xl bg-white/[0.025] p-5 ring-1 ring-white/[0.06]">
+                  <h3 className="flex items-center gap-2 text-sm font-semibold text-foreground"><AlertOctagon size={15} className="text-rose-300" /> เพจที่ต้องจับตา</h3>
+                  <ul className="mt-3 divide-y divide-white/[0.05]">
+                    {topPages.map(p => (
+                      <li key={p.name} className="flex items-center justify-between gap-3 py-2.5">
+                        <span className="truncate text-[13px] text-foreground" title={p.name}>{p.name}</span>
+                        <span className="flex shrink-0 items-center gap-1">
+                          {p.urgent > 0 && <span className="rounded-full bg-rose-400/10 px-2 py-0.5 text-[11px] text-rose-300">ด่วน {p.urgent}</span>}
+                          {p.n - p.urgent > 0 && <span className="rounded-full bg-amber-400/10 px-2 py-0.5 text-[11px] text-amber-200">{p.n - p.urgent}</span>}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              <p className="px-2 text-[11px] leading-relaxed text-foreground-muted/70">
+                ทุกงานมาจากกฎที่ตั้งไว้ ไม่ได้ให้ AI เดา · ยังไม่ได้ผูกผู้ดูแลรายบัญชี จึงแบ่งตามตำแหน่ง · ติ๊กเสร็จจำไว้ในเครื่องนี้และเริ่มใหม่ทุกวัน
+              </p>
+            </aside>
           </div>
         </>
       )}
