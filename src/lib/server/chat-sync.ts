@@ -4,6 +4,7 @@ import { createHash } from "crypto";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/server/prisma";
 import { analyzeConversation, type ChatLine, type EpisodeState } from "@/lib/chat-close";
+import { extractPhones, normalizePhone, saveContactKeys, type ContactKind } from "@/lib/server/contact-hash";
 
 const API = "https://pages.fm/api/v1";
 /** Chats before this are not tracked (first run backfills from here). */
@@ -16,7 +17,7 @@ const DAY = 86400000;
 // Pancake returns naive ISO timestamps; for this account they are UTC.
 const ts = (s: string | null | undefined) => (s ? Date.parse(/Z|[+-]\d\d:?\d\d$/.test(s) ? s : `${s}Z`) : NaN);
 
-async function pancake<T>(path: string, token: string): Promise<T> {
+export async function pancake<T>(path: string, token: string): Promise<T> {
   const url = `${API}/${path}${path.includes("?") ? "&" : "?"}access_token=${token}`;
   for (let attempt = 0; ; attempt++) {
     const res = await fetch(url, { cache: "no-store" });
@@ -31,12 +32,13 @@ async function pancake<T>(path: string, token: string): Promise<T> {
   }
 }
 
-interface Conv {
+export interface Conv {
   id: string;
   type: string;
   inserted_at: string;
   updated_at: string;
-  customers?: { id: string }[];
+  customers?: { id: string; name?: string }[];
+  recent_phone_numbers?: { phone_number?: string }[];
 }
 interface Msg {
   id: string;
@@ -66,6 +68,30 @@ export async function chatSyncPages(token: string): Promise<{ id: string; name: 
   `);
   const adPages = new Set(withAds.map(r => r.pageId));
   return pancakePages.filter(p => adPages.has(p.id)).map(p => ({ id: p.id, name: p.name }));
+}
+
+/**
+ * Stores keyed hashes of the phone numbers and customer name seen in a chat,
+ * so queue-sheet bookings can be matched to it. Does nothing without CONTACT_HASH_SECRET.
+ */
+export async function saveContacts(
+  pageId: string, convHash: string, items: { kind: ContactKind; value: string; at: number }[],
+): Promise<number> {
+  return saveContactKeys("chat", convHash, pageId, items);
+}
+
+/** Contact keys of a conversation: phones written by either side, phones Pancake captured, and the customer's name. */
+export function contactItems(conv: Conv, lines: { at: number; text: string }[]): { kind: ContactKind; value: string; at: number }[] {
+  const items: { kind: ContactKind; value: string; at: number }[] = [];
+  for (const l of lines) for (const p of extractPhones(l.text)) items.push({ kind: "phone", value: p, at: l.at });
+  const updated = ts(conv.updated_at);
+  for (const r of conv.recent_phone_numbers ?? []) {
+    const p = normalizePhone(r.phone_number ?? "");
+    if (p) items.push({ kind: "phone", value: p, at: updated });
+  }
+  const name = conv.customers?.[0]?.name;
+  if (name) items.push({ kind: "name", value: name, at: ts(conv.inserted_at) || updated });
+  return items;
 }
 
 async function processConversation(pageId: string, conv: Conv, token: string): Promise<number> {
@@ -118,6 +144,8 @@ async function processConversation(pageId: string, conv: Conv, token: string): P
     }))
     .filter(l => !Number.isNaN(l.at))
     .sort((a, b) => a.at - b.at);
+
+  await saveContacts(pageId, convHash, contactItems(conv, lines));
 
   const changed = analyzeConversation({
     lines, adClicks, adTitles, convCreatedAt: ts(conv.inserted_at), existing,
@@ -196,4 +224,73 @@ export async function syncPageChats(page: { id: string; name: string }, token: s
     });
   }
   return result;
+}
+
+// ── Contact backfill ─────────────────────────────────────────────────────────
+// Chats synced before contact capture existed have no ChatContact rows. This
+// walks each page's conversations from newest to oldest (back to CHAT_FLOOR)
+// and reads only their contacts; outcomes are left as they are.
+const BACKFILL_MESSAGE_CALLS = 4;
+
+export async function backfillPageContacts(
+  page: { id: string; name: string }, token: string, deadline: number,
+): Promise<{ pageId: string; conversations: number; contacts: number; done: boolean; error?: string }> {
+  const state = await prisma.contactBackfillState.findUnique({ where: { pageId: page.id } });
+  const out = { pageId: page.id, conversations: 0, contacts: 0, done: !!state?.done };
+  if (state?.done) return out;
+  let cursor = state?.cursor.getTime() ?? Infinity;
+  try {
+    for (let p = 0, count = 0; p < LIST_PAGE_CAP && Date.now() < deadline; p++) {
+      const r = await pancake<{ conversations?: Conv[] }>(
+        `pages/${page.id}/conversations?page_id=${page.id}&type=INBOX&current_count=${count}`, token);
+      const batch = r.conversations ?? [];
+      if (batch.length === 0) { out.done = true; break; }
+      count += batch.length;
+      const todo = batch.filter(c => ts(c.updated_at) < cursor && ts(c.updated_at) >= CHAT_FLOOR)
+        .sort((a, b) => ts(b.updated_at) - ts(a.updated_at));
+      for (let i = 0; i < todo.length && Date.now() < deadline; i += CONCURRENCY) {
+        const group = todo.slice(i, i + CONCURRENCY);
+        const n = await Promise.all(group.map(async c => {
+          const customerId = c.customers?.[0]?.id;
+          if (!customerId) return 0;
+          const lines: { at: number; text: string }[] = [];
+          for (let call = 0, got = 0; call < BACKFILL_MESSAGE_CALLS; call++) {
+            const m = await pancake<MsgResponse>(
+              `pages/${page.id}/conversations/${c.id}/messages?customer_id=${customerId}&current_count=${got}`, token);
+            const msgs = m.messages ?? [];
+            if (msgs.length === 0) break;
+            got += msgs.length;
+            for (const x of msgs) lines.push({ at: ts(x.inserted_at), text: stripHtml(x.original_message ?? x.message ?? "") });
+            if (Math.min(...msgs.map(x => ts(x.inserted_at))) < CHAT_FLOOR) break;
+          }
+          return saveContacts(page.id, hashConv(c.id), contactItems(c, lines));
+        }));
+        out.conversations += group.length;
+        out.contacts += n.reduce((a, b) => a + b, 0);
+        cursor = Math.min(cursor, ...group.map(c => ts(c.updated_at)));
+        await prisma.contactBackfillState.upsert({
+          where: { pageId: page.id },
+          create: { pageId: page.id, cursor: new Date(cursor), convs: group.length },
+          update: { cursor: new Date(cursor), convs: { increment: group.length }, lastError: "" },
+        });
+      }
+      if (ts(batch[batch.length - 1].updated_at) < CHAT_FLOOR) { out.done = true; break; }
+    }
+    if (out.done) {
+      await prisma.contactBackfillState.upsert({
+        where: { pageId: page.id },
+        create: { pageId: page.id, cursor: new Date(CHAT_FLOOR), done: true },
+        update: { done: true, lastError: "" },
+      });
+    }
+    return out;
+  } catch (err) {
+    const error = err instanceof Error ? err.message : String(err);
+    await prisma.contactBackfillState.upsert({
+      where: { pageId: page.id },
+      create: { pageId: page.id, cursor: new Date(Number.isFinite(cursor) ? cursor : Date.now()), lastError: error.slice(0, 500) },
+      update: { lastError: error.slice(0, 500) },
+    });
+    return { ...out, error };
+  }
 }

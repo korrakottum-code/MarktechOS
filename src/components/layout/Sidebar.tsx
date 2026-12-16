@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams, useRouter } from "next/navigation";
-import { ChevronLeft, ChevronRight, X, LayoutDashboard, Search, CheckSquare, Users, EyeOff, Eye, ArrowRightLeft, Route, ListChecks } from "lucide-react";
+import { ChevronLeft, ChevronRight, X, LayoutDashboard, Search, CheckSquare, Users, EyeOff, Eye, ArrowRightLeft, Route, ListChecks, Link2 } from "lucide-react";
 import { useAuthSession } from "@/lib/use-auth-session";
 import { canAccessPath, isClientRole } from "@/lib/auth/permissions";
 import { useExcludedPages } from "@/lib/use-excluded-pages";
@@ -237,6 +237,25 @@ export default function Sidebar({
           >
             <Route size={20} className={`shrink-0 ${pathname === "/journey" ? "text-gold-400" : "text-foreground-muted group-hover:text-foreground"}`} />
             {(!collapsed || mobileOpen) && <span className="truncate">เส้นทางลูกค้า</span>}
+          </Link>
+        )}
+
+        {/* Queue sheet ↔ chat matching — staff only */}
+        {user && !isClient && (
+          <Link
+            href="/queue-match"
+            onClick={() => { if (mobileOpen) onCloseMobile(); }}
+            className={`w-full relative group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition-all duration-200 ${
+              (!collapsed || mobileOpen) ? "" : "justify-center"
+            } ${
+              pathname === "/queue-match"
+                ? "bg-gradient-to-r from-gold-500/15 to-transparent text-gold-400 border border-gold-500/20"
+                : "text-foreground-muted hover:bg-navy-800 hover:text-foreground"
+            }`}
+            title={collapsed && !mobileOpen ? "จับคู่คิวกับแชท" : undefined}
+          >
+            <Link2 size={20} className={`shrink-0 ${pathname === "/queue-match" ? "text-gold-400" : "text-foreground-muted group-hover:text-foreground"}`} />
+            {(!collapsed || mobileOpen) && <span className="truncate">จับคู่คิวกับแชท</span>}
           </Link>
         )}
 

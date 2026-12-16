@@ -202,3 +202,56 @@ model ChatSyncState {
   convsTotal    Int       @default(0)
   updatedAt     DateTime  @updatedAt
 }
+
+// ── Customer contact keys: the join between chats, queues and (later) POS bills ─
+// One row per (source record, key). Keys are keyed hashes (HMAC with
+// CONTACT_HASH_SECRET) of a phone number or Facebook name, never the value.
+// Records from any source that share a key belong to the same customer, so a
+// POS or bill source is added later by writing its own rows here (source "pos").
+model ContactKey {
+  source    String              // chat | queue | pos
+  refId     String              // chat: ChatEpisode.convHash · queue: QueueBooking.id · pos: bill id
+  kind      String              // phone | name
+  hash      String
+  scope     String              // pageId (chat) or clinicKey (queue, pos)
+  firstAt   DateTime
+  lastAt    DateTime
+
+  @@id([source, refId, kind, hash])
+  @@index([hash])
+  @@index([source, scope])
+}
+
+// Per-page progress of reading contact keys from chats synced before contact capture existed.
+model ContactBackfillState {
+  pageId    String   @id
+  cursor    DateTime            // oldest conversation updated_at reached so far (walking back)
+  done      Boolean  @default(false)
+  convs     Int      @default(0)
+  lastError String   @default("")
+  updatedAt DateTime @updatedAt
+}
+
+// One booking row read from a clinic's queue sheet (or, later, our queue
+// program). No names or phone numbers: their hashes are in ContactKey.
+model QueueBooking {
+  id          String   @id      // clinicKey|tab|row|group
+  clinicKey   String
+  clinicName  String
+  pageIds     String[] @default([])
+  yearMonth   String            // "2026-12" (Gregorian)
+  apptDate    String?           // "YYYY-MM-DD", null for "no date yet" groups
+  slot        String   @default("")
+  grp         String            // treatment | procedure | deposit_no_date | no_deposit_no_date
+  service     String   @default("")
+  price       Int?
+  deposit     Int?
+  customer    String   @default("") // new | returning | ""
+  visit       String   @default("") // came | postponed | no_show | "" (from cell colour)
+  admin       String   @default("")
+  hasPhone    Boolean  @default(false)
+  hasName     Boolean  @default(false)
+  importedAt  DateTime @default(now())
+
+  @@index([clinicKey, yearMonth])
+}
