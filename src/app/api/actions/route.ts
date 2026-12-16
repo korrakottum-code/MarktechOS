@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/server/prisma";
 import { AuthenticationError, getPageAccessForCurrentUser } from "@/lib/server/allowed-pages";
+import { fastChecks } from "@/lib/page-status";
 
 // ── GET /api/actions ─────────────────────────────────────────────────────────
 // "What the team must do today, and by when." Every task comes from a fixed
@@ -71,7 +72,8 @@ export async function GET() {
   const chat7 = addDays(today, -7);
   const chat35 = addDays(today, -35);
 
-  const [adsRows, chatRows, syncStates, lastAdsRun, names, owners] = await Promise.all([
+  const fast0 = addDays(day, -9);
+  const [adsRows, chatRows, syncStates, lastAdsRun, names, owners, dailyRows] = await Promise.all([
     prisma.$queryRaw<{ pageId: string; pageName: string; s0: number; i0: number; s7: number; i7: number }[]>(Prisma.sql`
       SELECT "pageId", MAX("pageName") AS "pageName",
         COALESCE(SUM(spend) FILTER (WHERE date = ${day}), 0)::float          AS s0,
@@ -98,6 +100,12 @@ export async function GET() {
     prisma.adsSyncRun.findFirst({ where: { status: "completed" }, orderBy: { completedAt: "desc" } }),
     prisma.pageNameCache.findMany(),
     prisma.pageOwner.findMany(allowedPages ? { where: { pageId: { in: allowedPages } } } : undefined),
+    prisma.$queryRaw<{ pageId: string; date: string; spend: number; inbox: number }[]>(Prisma.sql`
+      SELECT "pageId", date, SUM(spend)::float AS spend, SUM(inbox)::float AS inbox
+      FROM "AdsMetricDaily"
+      WHERE date BETWEEN ${fast0} AND ${day} AND "pageId" <> '' ${pageAnd}
+      GROUP BY "pageId", date
+    `),
   ]);
   const ownerOf = new Map(owners.map(o => [o.pageId, o.owner]));
 
@@ -156,6 +164,37 @@ export async function GET() {
         todo: ["เช็กว่าแอดตัวหลักถูกปิดหรือหมดงบไหม", "ดูว่าใช้เงินน้อยลง หรือใช้เท่าเดิมแต่ได้แชทน้อยลง"],
       });
     }
+  }
+
+  // ── Red pages (same rules as ภาพรวมบัญชี): last 3 days and yesterday vs the 7 days before.
+  // Only when no ads task above already covers the page, so the team gets one task per page.
+  const tenDays = Array.from({ length: 10 }, (_, i) => addDays(fast0, i));
+  const daily = new Map<string, Map<string, { spend: number; inbox: number }>>();
+  for (const r of dailyRows) {
+    if (!daily.has(r.pageId)) daily.set(r.pageId, new Map());
+    daily.get(r.pageId)!.set(r.date, { spend: r.spend, inbox: r.inbox });
+  }
+  const covered = new Set(items.filter(i => i.area === "ads").map(i => i.pageId));
+  for (const [pageId, m] of daily) {
+    if (covered.has(pageId)) continue;
+    const f = fastChecks(tenDays.map(d => m.get(d) ?? { spend: 0, inbox: 0 }));
+    if (f.flags.filter(Boolean).length < 2) continue;
+    const why = [
+      f.flags[0] && `แชท 3 วันล่าสุดเฉลี่ย ${f.recent.inbox.toFixed(1)}/วัน จาก ${f.base.inbox.toFixed(1)}/วัน`,
+      f.flags[1] && `ค่าแชท 3 วันล่าสุด ${f.recent.cpi == null ? "ไม่มีแชท" : baht(f.recent.cpi)} จาก ${f.base.cpi == null ? "–" : baht(f.base.cpi)}`,
+      f.flags[2] && `เมื่อวาน ${f.y.inbox} แชท ใช้ ${baht(f.y.spend)}`,
+    ].filter(Boolean).join(" · ");
+    items.push({
+      id: `red-${pageId}-${day}`, level: "urgent", area: "ads", who: "adOpt", due: "ก่อน 12:00 วันนี้",
+      pageId, pageName: pageName(pageId),
+      title: "เพจเป็นสีแดงในภาพรวมบัญชี",
+      evidence: why,
+      todo: [
+        "เปิดรายงานแอดของเพจนี้ ดูว่าแอดตัวไหนแชทลดหรือแพงขึ้น แล้วปรับหรือปิดวันนี้",
+        "ถ้าแอดปกติแต่แชทยังลด ให้ AE เช็กกับแอดมินคลินิกว่ามีอะไรเปลี่ยนไหม",
+        "แจ้งลูกค้าว่าเห็นแล้วและกำลังแก้อะไร",
+      ],
+    });
   }
 
   // ── Chat health ─────────────────────────────────────────────────────────────

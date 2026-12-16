@@ -6,9 +6,11 @@ import { ArrowDownRight, ArrowUpRight, Check, Gauge, Info, Loader2, Pencil, Sear
 
 // ── Types (mirror /api/accounts) ─────────────────────────────────────────────
 type Status = "red" | "yellow" | "green" | "off";
+interface Day { inbox: number; spend: number; cpi: number | null }
 interface Account {
   pageId: string; pageName: string; owner: string;
-  status: Status; flags: [boolean, boolean, boolean]; isNew: boolean;
+  status: Status; flags: [boolean, boolean, boolean, boolean]; isNew: boolean;
+  fast: { base: Day; recent: Day; y: Day };
   ySpend: number; yInbox: number; yCpi: number | null;
   inbox28: number; inboxPrev: number; inboxPct: number | null;
   spend28: number; leads28: number; leadsPrev: number;
@@ -34,7 +36,7 @@ const STATUS: Record<Status, { label: string; dot: string; chip: string }> = {
 // Same colours as the daily report: under ฿150 green, ฿150–200 yellow, over ฿200 red.
 const cpiTone = (c: number | null) =>
   c == null ? "bg-white/[0.06] text-os-muted" : c < 150 ? "bg-emerald-400/15 text-emerald-300" : c <= 200 ? "bg-amber-400/15 text-amber-200" : "bg-rose-400/15 text-rose-300";
-const CRITERIA = ["แชท 28 วันลด ≥15%", "แชทลด 2 สัปดาห์ติด", "ค่าแชทแพงขึ้น ≥30%"];
+const CRITERIA = ["แชท 3 วันลด ≥20%", "ค่าแชท 3 วันแพงขึ้น ≥25%", "เมื่อวานแย่ผิดปกติ", "แชท 28 วันลด ≥15%"];
 const isNv = (name: string) => /\bnv\b/i.test(name);
 
 // ── 28-day chart: grey daily line, 7-day average coloured up/down ────────────
@@ -163,7 +165,7 @@ function AccountCard({ a, days, canEdit, known, onOwner }: { a: Account; days: s
           </span>
         ))}
         <span className="ml-auto text-[12px] text-os-muted">
-          ค่าแชท {baht(a.cpiPrev)} → {baht(a.cpiLast)}
+          3 วันล่าสุด {fmt(a.fast.recent.inbox, 1)} แชท/วัน · {baht(a.fast.recent.cpi)} เทียบ 7 วันก่อน {fmt(a.fast.base.inbox, 1)} · {baht(a.fast.base.cpi)}
         </span>
       </div>
       <div className="mt-2 flex items-center justify-between text-[12px] text-os-faint">
@@ -300,7 +302,7 @@ export default function AccountsPage() {
         <Info size={14} className="mt-0.5 shrink-0 text-os-lime" />
         <div>
           <p>สถานะใช้ 3 ข้อเดียวกับรายงาน Inbox รายวัน: <b>1</b> แชท 28 วันลด 15% ขึ้นไปเทียบ 28 วันก่อน · <b>2</b> แชทต่อวันลด 2 สัปดาห์ติด · <b>3</b> ค่าแชทสัปดาห์ล่าสุดแพงกว่า 3 สัปดาห์ก่อน 30% ขึ้นไป</p>
-          <p>ติด 2–3 ข้อ = วิกฤต · ติด 1 ข้อ = เฝ้าระวัง · ข้อที่ติดเป็นสีแดง · ค่าแชทเมื่อวาน: เขียวต่ำกว่า ฿150 เหลือง ฿150–200 แดงเกิน ฿200 · เส้นหนาในกราฟ = เฉลี่ย 7 วัน (เขียวขึ้น แดงลง)</p>
+          <p>ดูไวขึ้น: เทียบ 3 วันล่าสุดและเมื่อวานกับ 7 วันก่อนหน้า · ติดข้อ 1–3 ตั้งแต่ 2 ข้อ = วิกฤต (สร้างงานในงานวันนี้ให้เอง) · ติด 1 ข้อ หรือติดแค่ข้อ 4 = เฝ้าระวัง · ข้อที่ติดเป็นสีแดง · ค่าแชทเมื่อวาน: เขียวต่ำกว่า ฿150 เหลือง ฿150–200 แดงเกิน ฿200 · เส้นหนาในกราฟ = เฉลี่ย 7 วัน (เขียวขึ้น แดงลง)</p>
         </div>
       </div>
     </div>

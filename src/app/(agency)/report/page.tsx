@@ -223,9 +223,9 @@ type SortDir = "asc" | "desc";
 // ─── Status badge ─────────────────────────────────────────────────────────────
 function StatusBadge({ p }: { p: PageRow }) {
   if (p.activeCnt > 0 && p.pausedCnt === 0)
-    return <span className="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/25 font-bold whitespace-nowrap"><span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />Active</span>;
+    return <span className="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-full bg-os-lime/15 text-os-lime border border-os-lime/25 font-bold whitespace-nowrap"><span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />Active</span>;
   if (p.activeCnt > 0)
-    return <span className="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-full bg-blue-500/15 text-blue-400 border border-blue-500/25 font-bold whitespace-nowrap">{p.activeCnt}A · {p.pausedCnt}P</span>;
+    return <span className="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-full bg-blue-500/15 text-os-text border border-blue-500/25 font-bold whitespace-nowrap">{p.activeCnt}A · {p.pausedCnt}P</span>;
   if (p.pausedCnt > 0)
     return <span className="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-400 border border-amber-500/25 font-bold whitespace-nowrap"><span className="w-1.5 h-1.5 rounded-full bg-amber-400" />Paused</span>;
   return <span className="text-[10px] px-2 py-0.5 rounded-full bg-gray-500/10 text-gray-400 border border-gray-500/20 font-bold">Ended</span>;
@@ -246,7 +246,7 @@ function timeAgo(iso: string | null): string {
 // ─── Component ────────────────────────────────────────────────────────────────
 export default function FacebookAdsDashboardPage() {
   return (
-    <Suspense fallback={<div className="flex items-center justify-center min-h-[50vh]"><div className="text-foreground-muted">Loading...</div></div>}>
+    <Suspense fallback={<div className="flex items-center justify-center min-h-[50vh]"><div className="text-os-muted">Loading...</div></div>}>
       <FacebookAdsDashboardGate />
     </Suspense>
   );
@@ -262,7 +262,7 @@ function FacebookAdsDashboardGate() {
   const urlPages = searchParams.get("pages");
 
   if (authLoading) {
-    return <div className="flex items-center justify-center min-h-[50vh]"><div className="text-foreground-muted">Loading...</div></div>;
+    return <div className="flex items-center justify-center min-h-[50vh]"><div className="text-os-muted">Loading...</div></div>;
   }
 
   // authUser can resolve to null here even for a real, logged-in client —
@@ -761,10 +761,10 @@ function FacebookAdsDashboard() {
   if (loading) return (
     <div className="flex flex-col items-center justify-center h-64 gap-4">
       <div className="relative w-14 h-14">
-        <div className="absolute inset-0 border-2 border-gold-500/20 rounded-full" />
-        <div className="absolute inset-0 border-2 border-gold-500 border-t-transparent rounded-full animate-spin" />
+        <div className="absolute inset-0 border-2 border-os-lime/20 rounded-full" />
+        <div className="absolute inset-0 border-2 border-os-lime border-t-transparent rounded-full animate-spin" />
       </div>
-      <p className="text-sm text-foreground-muted animate-pulse">กำลังโหลดข้อมูล...</p>
+      <p className="text-sm text-os-muted animate-pulse">กำลังโหลดข้อมูล...</p>
     </div>
   );
 
@@ -881,32 +881,32 @@ function FacebookAdsDashboard() {
       <div className="relative z-[9999] flex flex-col lg:flex-row lg:items-end justify-between gap-4 animate-fade-in">
         <div className="space-y-1">
           <div className="flex items-center gap-2 mb-2">
-            <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/20">
+            <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-os-lime/10 border border-os-lime/20">
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-              <span className="text-[10px] font-bold text-emerald-400 uppercase tracking-widest">{kpis.active} Active campaigns</span>
+              <span className="text-[10px] font-bold text-os-lime uppercase tracking-widest">{kpis.active} Active campaigns</span>
             </div>
             <span className={`text-[10px] px-2.5 py-1 rounded-full border font-medium ${
               isStale
                 ? 'bg-amber-500/10 border-amber-500/20 text-amber-400'
-                : 'bg-emerald-500/10 border-emerald-500/20 text-emerald-400'
+                : 'bg-os-lime/10 border-os-lime/20 text-os-lime'
             }`}>
               {syncing ? '🔄 Syncing...' : `⏱ ${timeAgo(meta?.lastSyncedAt ?? null)}`}
             </span>
           </div>
-          <h1 className="text-[28px] font-bold text-foreground tracking-tight flex items-center gap-2">
+          <h1 className="text-[28px] font-bold text-os-text tracking-tight flex items-center gap-2">
             รายงานแอด
           </h1>
           <div className="flex flex-wrap items-center gap-3 pt-1">
             <PagePicker />
-            <p className="text-foreground-muted text-sm">{pages.length} เพจ · {raw.length} แคมเปญ</p>
+            <p className="text-os-muted text-sm">{pages.length} เพจ · {raw.length} แคมเปญ</p>
           </div>
         </div>
 
         {/* Filters Group (Floating Island style) */}
-        <div className="relative z-50 flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2 bg-navy-900/80 backdrop-blur-xl p-1.5 rounded-2xl border border-white/5 shadow-xl">
+        <div className="relative z-50 flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2 bg-os-card backdrop-blur-xl p-1.5 rounded-2xl ring-1 ring-white/[0.06]">
           <div className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2 px-3 py-1.5 bg-navy-950/50 rounded-xl flex-1 sm:flex-none">
-              <Calendar size={14} className="text-gold-400 shrink-0" />
+            <div className="flex items-center gap-2 px-3 py-1.5 bg-white/[0.02] rounded-xl flex-1 sm:flex-none">
+              <Calendar size={14} className="text-os-lime shrink-0" />
               <input
                 type="date" value={sinceDraft} onChange={e => {
                   const val = e.target.value;
@@ -915,9 +915,9 @@ function FacebookAdsDashboard() {
                 }}
                 onBlur={() => commitDateRangeNow(sinceDraft, untilDraft)}
                 disabled={syncing}
-                className={`bg-transparent text-xs font-medium text-foreground focus:outline-none w-full sm:w-28 ${syncing ? 'opacity-40 cursor-not-allowed' : ''}`}
+                className={`bg-transparent text-xs font-medium text-os-text focus:outline-none w-full sm:w-28 ${syncing ? 'opacity-40 cursor-not-allowed' : ''}`}
               />
-              <span className="text-foreground-muted text-xs">→</span>
+              <span className="text-os-muted text-xs">→</span>
               <input
                 type="date" value={untilDraft} onChange={e => {
                   const val = e.target.value;
@@ -926,7 +926,7 @@ function FacebookAdsDashboard() {
                 }}
                 onBlur={() => commitDateRangeNow(sinceDraft, untilDraft)}
                 disabled={syncing}
-                className={`bg-transparent text-xs font-medium text-foreground focus:outline-none w-full sm:w-28 ${syncing ? 'opacity-40 cursor-not-allowed' : ''}`}
+                className={`bg-transparent text-xs font-medium text-os-text focus:outline-none w-full sm:w-28 ${syncing ? 'opacity-40 cursor-not-allowed' : ''}`}
               />
             </div>
 
@@ -935,13 +935,13 @@ function FacebookAdsDashboard() {
               {!isClient && (
               <button onClick={handleSync} disabled={syncing}
                 title={`Sync ชุดนี้จาก Meta (${scopedAccountIds.length} บัญชี)`}
-                className="flex items-center gap-2 px-3 py-1.5 bg-gold-500 text-navy-950 rounded-xl text-xs font-bold hover:bg-gold-400 transition-all shadow-lg shadow-gold-500/20 disabled:opacity-60">
+                className="flex items-center gap-2 px-3 py-1.5 bg-os-lime text-os-bg rounded-xl text-xs font-bold hover:brightness-110 transition-all disabled:opacity-60">
                 <RefreshCw size={12} className={syncing ? "animate-spin" : ""} />
               </button>
               )}
               <button
                 onClick={handleExportPDFs} disabled={isExporting}
-                className="flex items-center gap-2 px-3 py-1.5 bg-os-violet text-os-bg rounded-xl text-xs font-bold hover:brightness-110 transition-all shadow-lg shadow-violet-500/20 disabled:opacity-60">
+                className="flex items-center gap-2 px-3 py-1.5 bg-os-violet text-os-bg rounded-xl text-xs font-bold hover:brightness-110 transition-all disabled:opacity-60">
                 <Download size={12} />
               </button>
             </div>
@@ -969,8 +969,8 @@ function FacebookAdsDashboard() {
               }}
                 className={`px-3 py-1.5 rounded-xl text-[11px] font-bold whitespace-nowrap transition-all shrink-0 ${
                   since === p.s && until === p.u
-                    ? "bg-gold-500/20 text-gold-400"
-                    : "text-foreground-muted hover:text-foreground hover:bg-white/5"
+                    ? "bg-os-lime/20 text-os-lime"
+                    : "text-os-muted hover:text-os-text hover:bg-white/5"
                 }`}>
                 {p.label}
               </button>
@@ -981,7 +981,7 @@ function FacebookAdsDashboard() {
             {!isClient && (
             <button onClick={handleSync} disabled={syncing}
               title={`Sync ชุดนี้จาก Meta (${scopedAccountIds.length} บัญชี) — ดึงเฉพาะบัญชีที่อยู่ในชุดที่กำลังดูอยู่`}
-              className="flex items-center gap-2 px-4 py-1.5 bg-gold-500 text-navy-950 rounded-xl text-sm font-bold hover:bg-gold-400 transition-all shadow-lg shadow-gold-500/20 disabled:opacity-60">
+              className="flex items-center gap-2 px-4 py-1.5 bg-os-lime text-os-bg rounded-xl text-sm font-bold hover:brightness-110 transition-all disabled:opacity-60">
               <RefreshCw size={14} className={syncing ? "animate-spin" : ""} />
               {syncing ? "Syncing" : "Sync"}
             </button>
@@ -989,7 +989,7 @@ function FacebookAdsDashboard() {
 
             <button
               onClick={handleExportPDFs} disabled={isExporting}
-              className={`flex items-center gap-2 px-4 py-1.5 bg-os-violet text-os-bg rounded-xl text-sm font-bold hover:brightness-110 transition-all shadow-lg shadow-violet-500/20 disabled:opacity-60 ${!isClient ? 'ml-2' : ''}`}>
+              className={`flex items-center gap-2 px-4 py-1.5 bg-os-violet text-os-bg rounded-xl text-sm font-bold hover:brightness-110 transition-all disabled:opacity-60 ${!isClient ? 'ml-2' : ''}`}>
               <Download size={14} />
               {isExporting ? "Exporting..." : "Export PDF"}
             </button>
@@ -997,12 +997,12 @@ function FacebookAdsDashboard() {
         </div>
       </div>
 
-      <div id="export-container" className="w-full p-4 bg-[#0f0f12] rounded-[2rem]">
+      <div id="export-container" className="w-full p-1 sm:p-2 bg-os-bg rounded-[20px]">
       {syncMsg && (
-        <div className={`mb-6 px-4 py-3 rounded-2xl text-sm font-medium shadow-lg animate-fade-in ${
+        <div className={`mb-6 px-4 py-3 rounded-2xl text-sm font-medium animate-fade-in ${
           syncMsg.startsWith("⚠️") || syncMsg.startsWith("❌") || syncMsg.startsWith("⏱")
             ? "bg-amber-500/10 border border-amber-500/20 text-amber-400"
-            : "bg-emerald-500/10 border border-emerald-500/20 text-emerald-400"
+            : "bg-os-lime/10 border border-os-lime/20 text-os-lime"
         }`}>
           {syncMsg}
         </div>
@@ -1010,7 +1010,7 @@ function FacebookAdsDashboard() {
 
       {/* Stale data banner — hidden for client users */}
       {isStale && !syncing && !syncMsg && !isClient && (
-        <div className="mb-6 flex items-center gap-3 px-4 py-3 rounded-2xl bg-amber-500/10 border border-amber-500/20 animate-fade-in shadow-lg">
+        <div className="mb-6 flex items-center gap-3 px-4 py-3 rounded-2xl bg-amber-500/10 border border-amber-500/20 animate-fade-in">
           <AlertCircle size={16} className="text-amber-400 shrink-0" />
           <p className="text-sm text-amber-400 flex-1 font-medium">
             ข้อมูลเก่ากว่า 1 ชม. ({timeAgo(meta?.lastSyncedAt ?? null)}) — กด Sync เพื่ออัปเดตชุดนี้จาก Meta ({scopedAccountIds.length} บัญชี)
@@ -1023,51 +1023,44 @@ function FacebookAdsDashboard() {
         </div>
       )}
 
-      {/* ── KPI Grid (Modern Cards) ── */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-4 shrink-0 mb-6">
-        {[
-          { label: "Spent",  value: thb(kpis.totalSpend), icon: DollarSign,  color: "text-rose-400",   bg: "bg-rose-500/10",   border: "border-rose-500/20", glow: "from-rose-500/20" },
-          { label: "Inbox",  value: num(kpis.totalInbox), icon: MessageCircle,color: "text-blue-400",   bg: "bg-blue-500/10",   border: "border-blue-500/20", glow: "from-blue-500/20" },
-          { label: "Avg CPI",value: thb(kpis.avgCPI),     icon: Target,      color: "text-cyan-400",   bg: "bg-cyan-500/10",   border: "border-cyan-500/20", glow: "from-cyan-500/20" },
-          { label: "Lead",   value: num(kpis.totalLeads), icon: Users,       color: "text-purple-400", bg: "bg-purple-500/10", border: "border-purple-500/20", glow: "from-purple-500/20" },
-          { label: "Avg CPL",value: thb(kpis.avgCPL),     icon: Target,      color: "text-orange-400", bg: "bg-orange-500/10", border: "border-orange-500/20", glow: "from-orange-500/20" },
-          { label: "% L/I",  value: pct(kpis.ratio),      icon: Activity,    color: "text-emerald-400",bg: "bg-emerald-500/10",border: "border-emerald-500/20", glow: "from-emerald-500/20" },
-        ].map((k, i) => {
-          const Icon = k.icon;
-          const isLongValue = k.value.length > 10;
-          return (
-            <div key={i} className="relative overflow-hidden rounded-3xl bg-navy-900 border border-white/5 p-4 px-3.5 sm:p-5 sm:px-4 shadow-xl flex flex-col gap-3 group hover:border-white/10 transition-colors animate-fade-in" style={{ animationDelay: `${i * 50}ms` }}>
-              {/* Subtle background glow */}
-              <div className={`absolute -right-6 -top-6 w-24 h-24 rounded-full bg-gradient-to-br ${k.glow} to-transparent opacity-50 blur-2xl group-hover:scale-150 group-hover:opacity-70 transition-all duration-500`} />
-              
-              <div className="flex items-center gap-3 relative z-10">
-                <div className={`w-10 h-10 rounded-2xl flex items-center justify-center border ${k.bg} ${k.border}`}>
-                  <Icon size={18} className={k.color} />
+      {/* ── KPI hero (same look as ภาพรวมบัญชี) ── */}
+      <div className="relative mb-6 overflow-hidden rounded-[20px] bg-gradient-to-br from-os-card via-os-card to-os-panel p-5 ring-1 ring-white/[0.06] sm:p-6">
+        <div className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full bg-os-lime/10 blur-3xl" />
+        <div className="pointer-events-none absolute -bottom-28 left-1/3 h-64 w-64 rounded-full bg-os-violet/10 blur-3xl" />
+        <div className="relative grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+          {[
+            { label: "ใช้เงินไป", sub: "Spent", value: thb(kpis.totalSpend), icon: DollarSign, accent: false },
+            { label: "แชทเข้า", sub: "Inbox", value: num(kpis.totalInbox), icon: MessageCircle, accent: false },
+            { label: "ต้นทุนต่อแชท", sub: "CPI", value: thb(kpis.avgCPI), icon: Target, accent: false },
+            { label: "ลีด", sub: "Lead", value: num(kpis.totalLeads), icon: Users, accent: true },
+            { label: "ต้นทุนต่อลีด", sub: "CPL", value: thb(kpis.avgCPL), icon: Target, accent: false },
+            { label: "ลีดต่อแชท", sub: "% L/I", value: pct(kpis.ratio), icon: Activity, accent: true },
+          ].map((k, i) => {
+            const Icon = k.icon;
+            return (
+              <div key={i} className="rounded-2xl bg-white/[0.04] px-4 py-3 ring-1 ring-white/[0.06]">
+                <div className="flex items-center gap-1.5 text-[12px] text-os-muted">
+                  <Icon size={13} className={k.accent ? "text-os-lime" : "text-os-faint"} />
+                  <span className="truncate">{k.label}</span>
+                  <span className="ml-auto text-[10px] text-os-faint">{k.sub}</span>
                 </div>
-                <span className="text-sm font-semibold text-foreground-muted">{k.label}</span>
+                <p className={`mt-1.5 whitespace-nowrap text-[20px] font-bold tracking-tight sm:text-[22px] lg:text-[18px] xl:text-[21px] 2xl:text-[24px] ${k.accent ? "text-os-lime" : "text-os-text"}`}>{k.value}</p>
               </div>
-              <div className="relative z-10 pt-1">
-                <span className={`font-bold ${k.color} ${
-                  isLongValue 
-                    ? "text-[1.125rem] sm:text-[1.35rem] lg:text-[1.125rem] xl:text-[1.35rem] tracking-tighter" 
-                    : "text-2xl sm:text-3xl tracking-tight"
-                }`}>{k.value}</span>
-              </div>
-            </div>
-          );
-        })}
+            );
+          })}
+        </div>
       </div>
 
       {/* ── Main Content Area (Tabs + Tables) ── */}
-      <div className="bg-navy-900/80 backdrop-blur-xl border border-white/5 rounded-[2rem] overflow-hidden shadow-2xl animate-fade-in shrink-0" style={{ animationDelay: '300ms' }}>
+      <div className="bg-os-card backdrop-blur-xl ring-1 ring-white/[0.06] rounded-[20px] overflow-hidden animate-fade-in shrink-0" style={{ animationDelay: '300ms' }}>
         
         {/* Header Control Bar */}
-        <div className="p-4 sm:p-5 border-b border-white/5 bg-navy-950/30 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="p-4 sm:p-5 border-b border-white/[0.06] bg-white/[0.02] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           
           {/* Segmented Control Tabs */}
-          <div className="flex p-1 bg-navy-950/80 rounded-2xl border border-white/5 shadow-inner overflow-x-auto scrollbar-hide w-full sm:w-auto">
+          <div className="flex p-1 bg-white/[0.02] rounded-2xl ring-1 ring-white/[0.06] overflow-x-auto scrollbar-hide w-full sm:w-auto">
             {([
-              ['overview', 'Overview Dashboard'],
+              ['overview', 'ภาพรวม'],
               ['pages',   `รายเพจ (${pages.length})`],
               ['campaign', `Campaign (${campaigns.length})`],
               ['service', `Service (${serviceNames.length})`],
@@ -1076,8 +1069,8 @@ function FacebookAdsDashboard() {
               <button key={key} onClick={() => setView(key)}
                 className={`px-4 py-3 sm:py-2 rounded-xl text-[13px] sm:text-xs font-bold transition-all whitespace-nowrap ${
                   view === key
-                    ? "bg-gold-500 text-navy-950 shadow-md"
-                    : "text-foreground-muted hover:text-foreground hover:bg-white/5"
+                    ? "bg-os-lime text-os-bg"
+                    : "text-os-muted hover:text-os-text hover:bg-white/5"
                 }`}>
                 {label}
               </button>
@@ -1086,22 +1079,22 @@ function FacebookAdsDashboard() {
 
           {/* Search Input */}
           <div className="relative shrink-0 w-full sm:w-auto">
-            <Search size={14} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-foreground-muted/60" />
+            <Search size={14} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-os-muted/60" />
             <input type="text" placeholder="ค้นหาเพจ, บริการ..." value={search}
               onChange={e => setSearch(e.target.value)}
-              className="w-full sm:w-64 pl-10 pr-4 py-2.5 bg-navy-950/50 border border-white/5 rounded-2xl text-xs text-foreground placeholder:text-foreground-muted/40 focus:outline-none focus:border-gold-500/50 focus:ring-1 focus:ring-gold-500/20 transition-all shadow-inner" />
+              className="w-full sm:w-64 pl-10 pr-4 py-2.5 bg-white/[0.02] ring-1 ring-white/[0.06] rounded-2xl text-xs text-os-text placeholder:text-os-muted/40 focus:outline-none focus:border-os-lime/50 focus:ring-1 focus:ring-os-lime/20 transition-all" />
           </div>
         </div>
 
         {/* Sub-filters (Service pills) */}
         {serviceNames.length > 0 && (
-          <div className="px-5 py-3 border-b border-white/5 bg-navy-900/30 flex items-center gap-2 overflow-x-auto scrollbar-hide">
-            <Filter size={14} className="text-purple-400 shrink-0 mr-1" />
+          <div className="px-5 py-3 border-b border-white/[0.06] bg-os-card flex items-center gap-2 overflow-x-auto scrollbar-hide">
+            <Filter size={14} className="text-os-text shrink-0 mr-1" />
             <button onClick={() => setServiceFilter(null)}
               className={`px-3 py-1.5 rounded-xl text-[11px] font-bold transition-all whitespace-nowrap border ${
                 !serviceFilter
-                  ? "bg-purple-500/20 border-purple-500/40 text-purple-300"
-                  : "bg-navy-950/50 border-white/5 text-foreground-muted hover:text-foreground hover:bg-white/10"
+                  ? "bg-os-violet/20 border-os-violet/40 text-os-violet"
+                  : "bg-white/[0.02] border-white/[0.06] text-os-muted hover:text-os-text hover:bg-white/10"
               }`}>
               ทั้งหมด
             </button>
@@ -1113,11 +1106,11 @@ function FacebookAdsDashboard() {
                   onClick={() => setServiceFilter(serviceFilter === name ? null : name)}
                   className={`px-3 py-1.5 rounded-xl text-[11px] font-bold transition-all whitespace-nowrap border flex items-center gap-1.5 ${
                     serviceFilter === name
-                      ? "bg-purple-500/20 border-purple-500/40 text-purple-300"
-                      : "bg-navy-950/50 border-white/5 text-foreground-muted hover:text-foreground hover:bg-white/10"
+                      ? "bg-os-violet/20 border-os-violet/40 text-os-violet"
+                      : "bg-white/[0.02] border-white/[0.06] text-os-muted hover:text-os-text hover:bg-white/10"
                   }`}>
                   {name}
-                  <span className={`px-1.5 py-0.5 rounded text-[9px] font-medium ${serviceFilter === name ? "bg-purple-500/20" : "bg-white/5"}`}>
+                  <span className={`px-1.5 py-0.5 rounded text-[9px] font-medium ${serviceFilter === name ? "bg-os-violet/20" : "bg-white/5"}`}>
                     {thb(svc?.spend ?? 0)}
                   </span>
                 </button>
@@ -1132,21 +1125,21 @@ function FacebookAdsDashboard() {
           
           {/* Row 1: Header & KPIs */}
           <div className="grid grid-cols-1 lg:grid-cols-5 gap-4">
-            <div className="lg:col-span-1 bg-gradient-to-br from-navy-900 to-navy-800 rounded-3xl p-5 border border-white/5 flex flex-col justify-center shadow-xl relative overflow-hidden">
-              <div className="absolute top-0 right-0 w-32 h-32 bg-gold-500/10 blur-2xl rounded-full translate-x-1/3 -translate-y-1/3" />
+            <div className="lg:col-span-1 bg-gradient-to-br from-os-card to-os-panel rounded-2xl p-5 ring-1 ring-white/[0.06] flex flex-col justify-center relative overflow-hidden">
+              <div className="absolute top-0 right-0 w-32 h-32 bg-os-lime/10 blur-2xl rounded-full translate-x-1/3 -translate-y-1/3" />
               <div className="relative z-10">
-                <div className="inline-flex items-center gap-1.5 px-2 py-1 rounded-full bg-gold-500/10 border border-gold-500/20 text-gold-400 text-[9px] font-bold uppercase tracking-wider mb-2">
+                <div className="inline-flex items-center gap-1.5 px-2 py-1 rounded-full bg-os-lime/10 border border-os-lime/20 text-os-lime text-[9px] font-bold uppercase tracking-wider mb-2">
                   <BarChart3 size={10} /> Overview
                 </div>
-                <h2 className="text-xl font-black text-white tracking-tight mb-3">ผลการดำเนินงาน</h2>
+                <h2 className="text-xl font-bold text-os-text tracking-tight mb-3">ผลการดำเนินงาน</h2>
                 <div className="space-y-2">
                   <div>
-                    <p className="text-[9px] text-white/50 font-bold uppercase mb-0.5">ยอดใช้จ่ายรวม (Spent)</p>
-                    <p className="text-xl font-black text-rose-400 leading-none">{thb(kpis.totalSpend)}</p>
+                    <p className="text-[9px] text-os-muted font-bold uppercase mb-0.5">ยอดใช้จ่ายรวม (Spent)</p>
+                    <p className="text-xl font-bold text-os-text leading-none">{thb(kpis.totalSpend)}</p>
                   </div>
                   <div>
-                    <p className="text-[9px] text-white/50 font-bold uppercase mb-0.5">ยอด Leads รวม</p>
-                    <p className="text-xl font-black text-emerald-400 leading-none">{num(kpis.totalLeads)} <span className="text-xs font-medium">คน</span></p>
+                    <p className="text-[9px] text-os-muted font-bold uppercase mb-0.5">ยอด Leads รวม</p>
+                    <p className="text-xl font-bold text-os-lime leading-none">{num(kpis.totalLeads)} <span className="text-xs font-medium">คน</span></p>
                   </div>
                 </div>
               </div>
@@ -1154,16 +1147,16 @@ function FacebookAdsDashboard() {
 
             <div className="lg:col-span-4 grid grid-cols-2 sm:grid-cols-4 gap-4">
               {[
-                { title: "ต้นทุนต่อแชท (CPI)", value: thb(kpis.avgCPI), icon: MessageCircle, color: "text-blue-400", bg: "bg-blue-500/10", border: "border-blue-500/30" },
-                { title: "ต้นทุนต่อลีด (CPL)", value: thb(kpis.avgCPL), icon: Users, color: "text-orange-400", bg: "bg-orange-500/10", border: "border-orange-500/30" },
-                { title: "การเข้าถึง (Imp.)", value: num(kpis.totalImpressions), icon: Eye, color: "text-sky-400", bg: "bg-sky-500/10", border: "border-sky-500/30" },
-                { title: "จำนวนแชท (Inbox)", value: num(kpis.totalInbox), icon: MessageSquare, color: "text-purple-400", bg: "bg-purple-500/10", border: "border-purple-500/30" },
+                { title: "ต้นทุนต่อแชท (CPI)", value: thb(kpis.avgCPI), icon: MessageCircle, color: "text-os-text", bg: "bg-white/[0.04]", border: "border-white/[0.06]" },
+                { title: "ต้นทุนต่อลีด (CPL)", value: thb(kpis.avgCPL), icon: Users, color: "text-os-text", bg: "bg-white/[0.04]", border: "border-white/[0.06]" },
+                { title: "การเข้าถึง (Imp.)", value: num(kpis.totalImpressions), icon: Eye, color: "text-os-text", bg: "bg-white/[0.04]", border: "border-white/[0.06]" },
+                { title: "จำนวนแชท (Inbox)", value: num(kpis.totalInbox), icon: MessageSquare, color: "text-os-text", bg: "bg-os-violet/10", border: "border-os-violet/30" },
               ].map((stat, i) => (
-                <div key={i} className={`rounded-3xl bg-navy-900 border ${stat.border} p-5 flex flex-col items-center justify-center text-center relative overflow-hidden shadow-xl`}>
+                <div key={i} className={`rounded-2xl bg-os-card ring-1 ring-white/[0.06] p-5 flex flex-col items-center justify-center text-center relative overflow-hidden`}>
                   <div className={`absolute -top-4 -right-4 w-16 h-16 rounded-full ${stat.bg} blur-xl`} />
                   <stat.icon size={24} className={`${stat.color} mb-3 relative z-10`} />
-                  <p className={`text-xl sm:text-2xl lg:text-3xl font-black tracking-tight ${stat.color} relative z-10 mb-1`}>{stat.value}</p>
-                  <p className="text-[10px] font-bold text-white/60 uppercase relative z-10">{stat.title}</p>
+                  <p className={`text-xl sm:text-2xl lg:text-3xl font-bold tracking-tight ${stat.color} relative z-10 mb-1`}>{stat.value}</p>
+                  <p className="text-[10px] font-bold text-os-muted uppercase relative z-10">{stat.title}</p>
                 </div>
               ))}
             </div>
@@ -1172,29 +1165,29 @@ function FacebookAdsDashboard() {
           {/* Row 2: Horizontal Funnel & Versus Block */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
             {/* Horizontal Funnel */}
-            <div className="lg:col-span-8 bg-navy-900 border border-white/5 rounded-3xl overflow-hidden shadow-xl flex flex-col">
-              <div className="bg-navy-950/50 border-b border-white/5 p-3 flex items-center justify-center gap-2">
-                <Filter size={14} className="text-emerald-400" />
-                <h3 className="text-[11px] font-black text-white uppercase tracking-wider">ประสิทธิภาพแต่ละขั้นตอน (Funnel)</h3>
+            <div className="lg:col-span-8 bg-os-card ring-1 ring-white/[0.06] rounded-2xl overflow-hidden flex flex-col">
+              <div className="bg-white/[0.02] border-b border-white/[0.06] p-3 flex items-center justify-center gap-2">
+                <Filter size={14} className="text-os-lime" />
+                <h3 className="text-[11px] font-bold text-os-text uppercase tracking-wider">ประสิทธิภาพแต่ละขั้นตอน (Funnel)</h3>
               </div>
-              <div className="p-4 flex-1 flex items-center justify-center bg-gradient-to-b from-navy-900 to-navy-950/30">
+              <div className="p-4 flex-1 flex items-center justify-center bg-gradient-to-b from-os-card to-os-panel">
                 <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 lg:gap-2 w-full relative">
                   <div className="hidden lg:block absolute top-6 left-[10%] right-[10%] h-0 border-t-2 border-dashed border-white/10 z-0" />
                   {[
-                    { step: 1, label: "Impressions", value: num(kpis.totalImpressions), drop: null, color: "text-sky-400", bg: "bg-sky-500" },
-                    { step: 2, label: "Clicks", value: num(kpis.totalClicks), drop: kpis.totalImpressions ? pct(kpis.totalClicks/kpis.totalImpressions*100) : "0%", color: "text-blue-400", bg: "bg-blue-500" },
-                    { step: 3, label: "Inbox", value: num(kpis.totalInbox), drop: kpis.totalClicks ? pct(kpis.totalInbox/kpis.totalClicks*100) : "0%", color: "text-purple-400", bg: "bg-purple-500" },
-                    { step: 4, label: "Leads", value: num(kpis.totalLeads), drop: kpis.totalInbox ? pct(kpis.totalLeads/kpis.totalInbox*100) : "0%", color: "text-emerald-400", bg: "bg-emerald-500" },
+                    { step: 1, label: "Impressions", value: num(kpis.totalImpressions), drop: null, color: "text-os-text", bg: "bg-sky-500" },
+                    { step: 2, label: "Clicks", value: num(kpis.totalClicks), drop: kpis.totalImpressions ? pct(kpis.totalClicks/kpis.totalImpressions*100) : "0%", color: "text-os-text", bg: "bg-blue-500" },
+                    { step: 3, label: "Inbox", value: num(kpis.totalInbox), drop: kpis.totalClicks ? pct(kpis.totalInbox/kpis.totalClicks*100) : "0%", color: "text-os-text", bg: "bg-purple-500" },
+                    { step: 4, label: "Leads", value: num(kpis.totalLeads), drop: kpis.totalInbox ? pct(kpis.totalLeads/kpis.totalInbox*100) : "0%", color: "text-os-lime", bg: "bg-emerald-500" },
                   ].map((s, i) => (
                     <div key={s.step} className="relative flex flex-col items-center text-center group">
-                      <div className={`w-12 h-12 rounded-2xl bg-navy-950 border border-white/10 flex flex-col items-center justify-center shadow-lg mb-3 relative z-10 transition-transform group-hover:scale-110 group-hover:border-${s.bg}/50`}>
-                        <span className={`text-xl font-black ${s.color}`}>{s.step}</span>
+                      <div className={`w-12 h-12 rounded-2xl bg-os-bg ring-1 ring-white/[0.08] flex flex-col items-center justify-center mb-3 relative z-10 transition-transform group-hover:scale-110`}>
+                        <span className={`text-xl font-bold ${s.color}`}>{s.step}</span>
                       </div>
-                      <p className="text-[10px] font-bold text-white/70 mb-1 leading-tight h-6 flex items-end">{s.label}</p>
-                      <p className={`text-base font-black ${s.color} mb-2`}>{s.value}</p>
+                      <p className="text-[10px] font-bold text-os-muted mb-1 leading-tight h-6 flex items-end">{s.label}</p>
+                      <p className={`text-base font-bold ${s.color} mb-2`}>{s.value}</p>
                       
                       {s.drop && (
-                        <div className={`mt-auto px-2 py-0.5 rounded-md ${s.bg}/20 border border-${s.bg}/30 text-white font-black text-[10px]`}>
+                        <div className="mt-auto px-2 py-0.5 rounded-md bg-white/[0.06] text-os-muted font-bold text-[10px]">
                           {s.drop}
                         </div>
                       )}
@@ -1205,14 +1198,14 @@ function FacebookAdsDashboard() {
             </div>
 
             {/* Versus Block */}
-            <div className="lg:col-span-4 bg-navy-900 border border-white/5 rounded-3xl overflow-hidden shadow-xl flex flex-col">
-              <div className="bg-navy-950/50 border-b border-white/5 p-3 flex items-center justify-center gap-2">
-                <Activity size={14} className="text-gold-400" />
-                <h3 className="text-[11px] font-black text-white uppercase tracking-wider">{serviceFilter ? 'Top vs Bottom Ads (CPI)' : 'Top vs Bottom Services (CPI)'}</h3>
+            <div className="lg:col-span-4 bg-os-card ring-1 ring-white/[0.06] rounded-2xl overflow-hidden flex flex-col">
+              <div className="bg-white/[0.02] border-b border-white/[0.06] p-3 flex items-center justify-center gap-2">
+                <Activity size={14} className="text-os-lime" />
+                <h3 className="text-[11px] font-bold text-os-text uppercase tracking-wider">{serviceFilter ? 'Top vs Bottom Ads (CPI)' : 'Top vs Bottom Services (CPI)'}</h3>
               </div>
               <div className="p-4 flex-1 flex flex-col justify-center relative">
                 <div className="absolute left-1/2 top-12 bottom-8 w-px bg-white/10 -translate-x-1/2" />
-                <div className="absolute left-1/2 top-1/2 w-8 h-8 bg-navy-950 border border-white/10 rounded-full flex items-center justify-center -translate-x-1/2 -translate-y-1/2 text-white text-[10px] font-black italic shadow-xl z-10">VS</div>
+                <div className="absolute left-1/2 top-1/2 w-8 h-8 bg-os-bg ring-1 ring-white/[0.08] rounded-full flex items-center justify-center -translate-x-1/2 -translate-y-1/2 text-os-text text-[10px] font-bold italic z-10">VS</div>
                 
                 {(() => {
                   const dataSrc = serviceFilter ? globalAdByContent : globalAdContent;
@@ -1233,52 +1226,52 @@ function FacebookAdsDashboard() {
                     if (diffWorst) {
                       worst = diffWorst;
                     } else {
-                      return <div className="text-center text-white/50 text-[10px] py-4 w-full h-full flex items-center justify-center">เปรียบเทียบไม่ได้</div>;
+                      return <div className="text-center text-os-muted text-[10px] py-4 w-full h-full flex items-center justify-center">เปรียบเทียบไม่ได้</div>;
                     }
                   }
                   
-                  if (!best || !worst) return <div className="text-center text-white/50 text-[10px] py-4 w-full h-full flex items-center justify-center">ไม่มีข้อมูลพอเปรียบเทียบ</div>;
+                  if (!best || !worst) return <div className="text-center text-os-muted text-[10px] py-4 w-full h-full flex items-center justify-center">ไม่มีข้อมูลพอเปรียบเทียบ</div>;
 
                   return (
                     <div className="flex justify-between items-center gap-4">
                       {/* Best */}
                       <div className="flex-1 text-center">
-                        <div className="inline-block px-2 py-0.5 bg-emerald-500/20 text-emerald-400 text-[9px] font-bold rounded-md mb-2">ถูกที่สุด</div>
+                        <div className="inline-block px-2 py-0.5 bg-os-lime/20 text-os-lime text-[9px] font-bold rounded-md mb-2">ถูกที่สุด</div>
                         <div 
                           onClick={() => best.thumbnailUrl && setLightbox({ url: best.thumbnailUrl, name: best.adName, spend: best.spend, inbox: best.inbox, cpi: best.cpi, mediaType: best.mediaType })}
-                          className={`w-12 h-12 mx-auto bg-navy-950 rounded-xl border border-emerald-500/30 flex items-center justify-center mb-2 overflow-hidden shadow-md relative group ${best.thumbnailUrl ? 'cursor-pointer hover:border-emerald-500/50 hover:scale-105' : ''} transition-transform`}
+                          className={`w-12 h-12 mx-auto bg-os-bg rounded-xl border border-os-lime/30 flex items-center justify-center mb-2 overflow-hidden relative group ${best.thumbnailUrl ? 'cursor-pointer hover:border-os-lime/50 hover:scale-105' : ''} transition-transform`}
                         >
                           {best.thumbnailUrl ? (
                             <>
                               <img src={best.thumbnailUrl} alt="" className="absolute inset-0 w-full h-full object-cover blur-sm opacity-40 scale-125" />
-                              <img src={best.thumbnailUrl} alt={best.adName} loading={isExporting ? "eager" : "lazy"} className="absolute inset-0 w-full h-full object-contain z-10 drop-shadow-md" />
+                              <img src={best.thumbnailUrl} alt={best.adName} loading={isExporting ? "eager" : "lazy"} className="absolute inset-0 w-full h-full object-contain z-10 drop-" />
                             </>
                           ) : (
-                            <Image size={16} className="text-emerald-400 opacity-50" />
+                            <Image size={16} className="text-os-lime opacity-50" />
                           )}
                         </div>
-                        <p className="text-[10px] font-bold text-white truncate max-w-[120px] mx-auto mb-1" title={best.adName}>{best.adName}</p>
-                        <p className="text-base font-black text-emerald-400 leading-none">{thb(best.cpi)}</p>
+                        <p className="text-[10px] font-bold text-os-text truncate max-w-[120px] mx-auto mb-1" title={best.adName}>{best.adName}</p>
+                        <p className="text-base font-bold text-os-lime leading-none">{thb(best.cpi)}</p>
                       </div>
                       
                       {/* Worst */}
                       <div className="flex-1 text-center">
-                        <div className="inline-block px-2 py-0.5 bg-rose-500/20 text-rose-400 text-[9px] font-bold rounded-md mb-2">แพงที่สุด</div>
+                        <div className="inline-block px-2 py-0.5 bg-rose-500/15 text-rose-300 text-[9px] font-bold rounded-md mb-2">แพงที่สุด</div>
                         <div 
                           onClick={() => worst.thumbnailUrl && setLightbox({ url: worst.thumbnailUrl, name: worst.adName, spend: worst.spend, inbox: worst.inbox, cpi: worst.cpi, mediaType: worst.mediaType })}
-                          className={`w-12 h-12 mx-auto bg-navy-950 rounded-xl border border-rose-500/30 flex items-center justify-center mb-2 overflow-hidden shadow-md relative group ${worst.thumbnailUrl ? 'cursor-pointer hover:border-rose-500/50 hover:scale-105' : ''} transition-transform`}
+                          className={`w-12 h-12 mx-auto bg-os-bg rounded-xl border border-white/[0.06] flex items-center justify-center mb-2 overflow-hidden relative group ${worst.thumbnailUrl ? 'cursor-pointer hover:border-rose-500/50 hover:scale-105' : ''} transition-transform`}
                         >
                           {worst.thumbnailUrl ? (
                             <>
                               <img src={worst.thumbnailUrl} alt="" className="absolute inset-0 w-full h-full object-cover blur-sm opacity-40 scale-125" />
-                              <img src={worst.thumbnailUrl} alt={worst.adName} loading={isExporting ? "eager" : "lazy"} className="absolute inset-0 w-full h-full object-contain z-10 drop-shadow-md" />
+                              <img src={worst.thumbnailUrl} alt={worst.adName} loading={isExporting ? "eager" : "lazy"} className="absolute inset-0 w-full h-full object-contain z-10 drop-" />
                             </>
                           ) : (
-                            <Image size={16} className="text-rose-400 opacity-50" />
+                            <Image size={16} className="text-os-text opacity-50" />
                           )}
                         </div>
-                        <p className="text-[10px] font-bold text-white truncate max-w-[120px] mx-auto mb-1" title={worst.adName}>{worst.adName}</p>
-                        <p className="text-base font-black text-rose-400 leading-none">{thb(worst.cpi)}</p>
+                        <p className="text-[10px] font-bold text-os-text truncate max-w-[120px] mx-auto mb-1" title={worst.adName}>{worst.adName}</p>
+                        <p className="text-base font-bold text-rose-300 leading-none">{thb(worst.cpi)}</p>
                       </div>
                     </div>
                   );
@@ -1291,29 +1284,29 @@ function FacebookAdsDashboard() {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
             
             {/* Winning Creatives (Top 4) */}
-            <div className="lg:col-span-7 bg-navy-900 border border-white/5 rounded-3xl overflow-hidden shadow-xl flex flex-col">
-              <div className="bg-navy-950/50 border-b border-white/5 p-3 flex items-center justify-between">
+            <div className="lg:col-span-7 bg-os-card ring-1 ring-white/[0.06] rounded-2xl overflow-hidden flex flex-col">
+              <div className="bg-white/[0.02] border-b border-white/[0.06] p-3 flex items-center justify-between">
                 <div className="flex items-center gap-3">
-                  <Award size={14} className="text-gold-400" />
-                  <div className="flex bg-navy-950 rounded-lg p-0.5 border border-white/5">
+                  <Award size={14} className="text-os-lime" />
+                  <div className="flex bg-os-bg rounded-lg p-0.5 ring-1 ring-white/[0.06]">
                     <button 
                       onClick={() => setCreativeTab('inbox')}
-                      className={`px-3 py-1 text-[10px] font-bold rounded-md transition-all ${creativeTab === 'inbox' ? 'bg-purple-500/20 text-purple-400' : 'text-white/50 hover:text-white'}`}
+                      className={`px-3 py-1 text-[10px] font-bold rounded-md transition-all ${creativeTab === 'inbox' ? 'bg-os-violet/20 text-os-text' : 'text-os-muted hover:text-os-text'}`}
                     >
                       TOP 4 INBOX
                     </button>
                     <button 
                       onClick={() => setCreativeTab('leads')}
-                      className={`px-3 py-1 text-[10px] font-bold rounded-md transition-all ${creativeTab === 'leads' ? 'bg-emerald-500/20 text-emerald-400' : 'text-white/50 hover:text-white'}`}
+                      className={`px-3 py-1 text-[10px] font-bold rounded-md transition-all ${creativeTab === 'leads' ? 'bg-os-lime/20 text-os-lime' : 'text-os-muted hover:text-os-text'}`}
                     >
                       TOP 4 LEADS
                     </button>
                   </div>
                 </div>
-                <button onClick={() => setView('content')} className="text-[9px] text-gold-400 hover:underline">ดูโฆษณาทั้งหมด</button>
+                <button onClick={() => setView('content')} className="text-[9px] text-os-lime hover:underline">ดูโฆษณาทั้งหมด</button>
               </div>
               
-              <div className="p-4 flex-1 bg-gradient-to-b from-navy-900 to-navy-950/50 flex flex-col justify-center">
+              <div className="p-4 flex-1 bg-gradient-to-b from-os-card to-os-panel flex flex-col justify-center">
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                   {[...globalAdByContent]
                     .filter(ad => ad.thumbnailUrl)
@@ -1328,26 +1321,26 @@ function FacebookAdsDashboard() {
                       <div 
                         key={ad.adName+i} 
                         onClick={() => ad.thumbnailUrl && setLightbox({ url: ad.thumbnailUrl, name: ad.adName, spend: ad.spend, inbox: ad.inbox, cpi: ad.cpi, mediaType: ad.mediaType, pageNames: ad.pageNames })}
-                        className="group relative rounded-xl overflow-hidden border border-white/10 bg-black aspect-[4/5] flex flex-col justify-end shadow-xl cursor-pointer hover:border-white/20 hover:scale-[1.02] transition-all"
+                        className="group relative rounded-xl overflow-hidden ring-1 ring-white/[0.08] bg-black aspect-[4/5] flex flex-col justify-end cursor-pointer hover:border-white/20 hover:scale-[1.02] transition-all"
                       >
                         <img src={ad.thumbnailUrl} alt="" className="absolute inset-0 w-full h-full object-cover blur-xl opacity-40 scale-125 pointer-events-none" />
                         <img src={ad.thumbnailUrl} alt={ad.adName} loading={isExporting ? "eager" : "lazy"} className="absolute inset-0 w-full h-full object-contain opacity-90 group-hover:scale-105 group-hover:opacity-100 transition-all duration-500" />
                         <div className="absolute inset-0 bg-gradient-to-t from-black via-black/40 to-transparent pointer-events-none" />
                         
-                        <div className={`absolute top-2 left-2 text-white text-[9px] font-black px-2 py-0.5 rounded shadow-lg border border-white/20 ${creativeTab === 'inbox' ? 'bg-gradient-to-r from-purple-600 to-blue-500' : 'bg-gradient-to-r from-emerald-500 to-teal-500'}`}>
+                        <div className={`absolute top-2 left-2 text-os-bg text-[9px] font-bold px-2 py-0.5 rounded ${creativeTab === 'inbox' ? 'bg-os-violet' : 'bg-os-lime'}`}>
                           #{i+1}
                         </div>
 
                         <div className="relative z-10 p-2 w-full">
-                          <p className="text-[10px] font-bold text-white mb-1.5 truncate drop-shadow-md">{ad.adName}</p>
-                          <div className="bg-black/60 backdrop-blur-sm rounded-lg p-1.5 border border-white/10 flex justify-between items-end">
+                          <p className="text-[10px] font-bold text-os-text mb-1.5 truncate drop-">{ad.adName}</p>
+                          <div className="bg-black/60 backdrop-blur-sm rounded-lg p-1.5 ring-1 ring-white/[0.08] flex justify-between items-end">
                             <div>
-                              <p className="text-[8px] text-white/50 font-bold uppercase mb-0.5">{creativeTab === 'inbox' ? 'Inbox' : 'Leads'}</p>
-                              <p className={`text-[11px] font-black leading-none ${creativeTab === 'inbox' ? 'text-purple-400' : 'text-emerald-400'}`}>{creativeTab === 'inbox' ? ad.inbox : ad.leads}</p>
+                              <p className="text-[8px] text-os-muted font-bold uppercase mb-0.5">{creativeTab === 'inbox' ? 'Inbox' : 'Leads'}</p>
+                              <p className={`text-[11px] font-bold leading-none ${creativeTab === 'inbox' ? 'text-os-text' : 'text-os-lime'}`}>{creativeTab === 'inbox' ? ad.inbox : ad.leads}</p>
                             </div>
                             <div className="text-right">
-                              <p className="text-[8px] text-white/50 font-bold uppercase mb-0.5">{creativeTab === 'inbox' ? 'CPI' : 'CPL'}</p>
-                              <p className={`text-[11px] font-black leading-none ${creativeTab === 'inbox' ? 'text-blue-400' : 'text-orange-400'}`}>{creativeTab === 'inbox' ? thb(ad.cpi) : thb(ad.cpl)}</p>
+                              <p className="text-[8px] text-os-muted font-bold uppercase mb-0.5">{creativeTab === 'inbox' ? 'CPI' : 'CPL'}</p>
+                              <p className={`text-[11px] font-bold leading-none ${creativeTab === 'inbox' ? 'text-os-text' : 'text-os-text'}`}>{creativeTab === 'inbox' ? thb(ad.cpi) : thb(ad.cpl)}</p>
                             </div>
                           </div>
                         </div>
@@ -1358,51 +1351,51 @@ function FacebookAdsDashboard() {
             </div>
 
             {/* Summary Data Table */}
-            <div className="lg:col-span-5 bg-navy-900 border border-white/5 rounded-3xl overflow-hidden shadow-xl flex flex-col">
-              <div className="bg-navy-950/50 border-b border-white/5 p-3 flex items-center justify-between">
+            <div className="lg:col-span-5 bg-os-card ring-1 ring-white/[0.06] rounded-2xl overflow-hidden flex flex-col">
+              <div className="bg-white/[0.02] border-b border-white/[0.06] p-3 flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <BarChart3 size={14} className="text-blue-400" />
-                  <h3 className="text-[11px] font-black text-white uppercase tracking-wider">
+                  <BarChart3 size={14} className="text-os-text" />
+                  <h3 className="text-[11px] font-bold text-os-text uppercase tracking-wider">
                     {serviceFilter ? `คลินิกยอดฮิต (Top 5)` : `บริการยอดฮิต (Top 5)`}
                   </h3>
                 </div>
-                <button onClick={() => setView(serviceFilter ? 'pages' : 'service')} className="text-[9px] text-gold-400 hover:underline">
+                <button onClick={() => setView(serviceFilter ? 'pages' : 'service')} className="text-[9px] text-os-lime hover:underline">
                   ดูทั้งหมด
                 </button>
               </div>
-              <div className="overflow-x-auto flex-1 bg-navy-900/50 flex flex-col justify-start">
+              <div className="overflow-x-auto flex-1 bg-os-card flex flex-col justify-start">
                 <table className="w-full text-sm">
-                  <thead className="bg-navy-950/40">
+                  <thead className="bg-white/[0.02]">
                     <tr className="border-b border-white/10">
-                      <th className="px-3 py-2 text-left text-[10px] font-bold text-foreground-muted uppercase">{serviceFilter ? 'Clinic' : 'Service'}</th>
-                      <th className="px-2 py-2 text-right text-[10px] font-bold text-foreground-muted uppercase">Spend</th>
-                      <th className="px-2 py-2 text-right text-[10px] font-bold text-foreground-muted uppercase">CPI</th>
-                      <th className="px-2 py-2 text-right text-[10px] font-bold text-foreground-muted uppercase">Inbox</th>
-                      <th className="px-2 py-2 text-right text-[10px] font-bold text-foreground-muted uppercase">Lead</th>
-                      <th className="px-2 py-2 text-right text-[10px] font-bold text-foreground-muted uppercase">% L/I</th>
+                      <th className="px-3 py-2 text-left text-[10px] font-bold text-os-muted uppercase">{serviceFilter ? 'Clinic' : 'Service'}</th>
+                      <th className="px-2 py-2 text-right text-[10px] font-bold text-os-muted uppercase">Spend</th>
+                      <th className="px-2 py-2 text-right text-[10px] font-bold text-os-muted uppercase">CPI</th>
+                      <th className="px-2 py-2 text-right text-[10px] font-bold text-os-muted uppercase">Inbox</th>
+                      <th className="px-2 py-2 text-right text-[10px] font-bold text-os-muted uppercase">Lead</th>
+                      <th className="px-2 py-2 text-right text-[10px] font-bold text-os-muted uppercase">% L/I</th>
                     </tr>
                   </thead>
                   <tbody>
                     {serviceFilter ? (
                       [...pages].slice(0, 5).map((p, i) => (
-                        <tr key={p.pageId} className="border-b border-white/5 hover:bg-white/5 transition-colors">
-                          <td className="px-3 py-2.5 text-[11px] font-semibold text-white truncate max-w-[220px]" title={p.pageName}>{p.pageName}</td>
-                          <td className="px-2 py-2.5 text-right text-[11px] font-bold text-rose-400">{thb(p.spend)}</td>
-                          <td className="px-2 py-2.5 text-right text-[11px] text-cyan-400">{thb(p.cpi)}</td>
-                          <td className="px-2 py-2.5 text-right text-[11px] font-bold text-blue-400">{num(p.inbox)}</td>
-                          <td className="px-2 py-2.5 text-right text-[11px] font-bold text-purple-400">{num(p.leads)}</td>
-                          <td className="px-2 py-2.5 text-right text-[11px] font-bold text-emerald-400">{pct(p.inbox > 0 ? (p.leads / p.inbox) * 100 : 0)}</td>
+                        <tr key={p.pageId} className="border-b border-white/[0.06] hover:bg-white/5 transition-colors">
+                          <td className="px-3 py-2.5 text-[11px] font-semibold text-os-text truncate max-w-[220px]" title={p.pageName}>{p.pageName}</td>
+                          <td className="px-2 py-2.5 text-right text-[11px] font-bold text-os-text">{thb(p.spend)}</td>
+                          <td className="px-2 py-2.5 text-right text-[11px] text-os-text">{thb(p.cpi)}</td>
+                          <td className="px-2 py-2.5 text-right text-[11px] font-bold text-os-text">{num(p.inbox)}</td>
+                          <td className="px-2 py-2.5 text-right text-[11px] font-bold text-os-text">{num(p.leads)}</td>
+                          <td className="px-2 py-2.5 text-right text-[11px] font-bold text-os-lime">{pct(p.inbox > 0 ? (p.leads / p.inbox) * 100 : 0)}</td>
                         </tr>
                       ))
                     ) : (
                       [...globalAdContent].sort((a,b) => b.inbox - a.inbox).slice(0, 5).map((svc, i) => (
-                        <tr key={svc.adName} className="border-b border-white/5 hover:bg-white/5 transition-colors">
-                          <td className="px-3 py-2.5 text-[11px] font-semibold text-white truncate max-w-[220px]" title={svc.adName}>{svc.adName}</td>
-                          <td className="px-2 py-2.5 text-right text-[11px] font-bold text-rose-400">{thb(svc.spend)}</td>
-                          <td className="px-2 py-2.5 text-right text-[11px] text-cyan-400">{thb(svc.cpi)}</td>
-                          <td className="px-2 py-2.5 text-right text-[11px] font-bold text-blue-400">{num(svc.inbox)}</td>
-                          <td className="px-2 py-2.5 text-right text-[11px] font-bold text-purple-400">{num(svc.leads)}</td>
-                          <td className="px-2 py-2.5 text-right text-[11px] font-bold text-emerald-400">{pct(svc.inbox > 0 ? (svc.leads / svc.inbox) * 100 : 0)}</td>
+                        <tr key={svc.adName} className="border-b border-white/[0.06] hover:bg-white/5 transition-colors">
+                          <td className="px-3 py-2.5 text-[11px] font-semibold text-os-text truncate max-w-[220px]" title={svc.adName}>{svc.adName}</td>
+                          <td className="px-2 py-2.5 text-right text-[11px] font-bold text-os-text">{thb(svc.spend)}</td>
+                          <td className="px-2 py-2.5 text-right text-[11px] text-os-text">{thb(svc.cpi)}</td>
+                          <td className="px-2 py-2.5 text-right text-[11px] font-bold text-os-text">{num(svc.inbox)}</td>
+                          <td className="px-2 py-2.5 text-right text-[11px] font-bold text-os-text">{num(svc.leads)}</td>
+                          <td className="px-2 py-2.5 text-right text-[11px] font-bold text-os-lime">{pct(svc.inbox > 0 ? (svc.leads / svc.inbox) * 100 : 0)}</td>
                         </tr>
                       ))
                     )}
@@ -1419,21 +1412,21 @@ function FacebookAdsDashboard() {
       {view === 'pages' && (
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
-            <thead className="bg-navy-950/40">
+            <thead className="bg-white/[0.02]">
               <tr className="border-b border-white/10">
-                <th className="px-1 sm:px-3 py-2 text-left text-[10px] font-bold text-foreground-muted uppercase tracking-wider max-w-[100px] sm:max-w-[200px]">
+                <th className="px-1 sm:px-3 py-2 text-left text-[10px] font-bold text-os-muted uppercase tracking-wider max-w-[100px] sm:max-w-[200px]">
                   <div className="flex items-center gap-1">
                     ชื่อเพจ
                     <button onClick={() => setShowExtraCols(!showExtraCols)}
-                      className="ml-1 p-0.5 rounded hover:bg-navy-700 text-foreground-muted/50 hover:text-gold-400 transition-colors"
+                      className="ml-1 p-0.5 rounded hover:bg-os-raised text-os-muted/50 hover:text-os-lime transition-colors"
                       title={showExtraCols ? 'ซ่อน Account ID / Status / Cmp.' : 'แสดง Account ID / Status / Cmp.'}>
                       {showExtraCols ? <ChevronLeft size={12} /> : <ChevronRight size={12} />}
                     </button>
                   </div>
                 </th>
-                {showExtraCols && <th className="px-2 py-2 text-left text-[10px] font-bold text-foreground-muted uppercase tracking-wider">Ad Account ID</th>}
-                {showExtraCols && <th className="px-2 py-2 text-center text-[10px] font-bold text-foreground-muted uppercase tracking-wider">Status</th>}
-                {showExtraCols && <th className="px-2 py-2 text-center text-[10px] font-bold text-foreground-muted uppercase tracking-wider">Cmp.</th>}
+                {showExtraCols && <th className="px-2 py-2 text-left text-[10px] font-bold text-os-muted uppercase tracking-wider">Ad Account ID</th>}
+                {showExtraCols && <th className="px-2 py-2 text-center text-[10px] font-bold text-os-muted uppercase tracking-wider">Status</th>}
+                {showExtraCols && <th className="px-2 py-2 text-center text-[10px] font-bold text-os-muted uppercase tracking-wider">Cmp.</th>}
                 {([
                   ["spend",          "Spend"],
                   ["inbox",          "Inbox"],
@@ -1443,11 +1436,11 @@ function FacebookAdsDashboard() {
                   ["leadInboxRatio", "% L/I"],
                 ] as [SortKey, string][]).map(([key, label]) => (
                   <th key={key} onClick={() => toggleSort(key)}
-                    className="px-1 sm:px-2 py-2 text-[9px] sm:text-[10px] font-bold text-foreground-muted uppercase tracking-wider text-right cursor-pointer hover:text-gold-400 select-none transition-colors whitespace-nowrap">
+                    className="px-1 sm:px-2 py-2 text-[9px] sm:text-[10px] font-bold text-os-muted uppercase tracking-wider text-right cursor-pointer hover:text-os-lime select-none transition-colors whitespace-nowrap">
                     <div className="flex items-center justify-end gap-1">
                       {label}
                       {sortKey === key
-                        ? sortDir === "desc" ? <ChevronDown size={11} className="text-gold-400" /> : <ChevronUp size={11} className="text-gold-400" />
+                        ? sortDir === "desc" ? <ChevronDown size={11} className="text-os-lime" /> : <ChevronUp size={11} className="text-os-lime" />
                         : <ChevronDown size={11} className="opacity-15" />}
                     </div>
                   </th>
@@ -1459,7 +1452,7 @@ function FacebookAdsDashboard() {
               {pages.length === 0 ? (
                 <tr>
                   <td colSpan={showExtraCols ? 10 : 7} className="px-6 py-16 text-center">
-                    <div className="flex flex-col items-center gap-3 text-foreground-muted">
+                    <div className="flex flex-col items-center gap-3 text-os-muted">
                       <Zap size={28} className="opacity-20" />
                       <p className="text-sm">ยังไม่มีข้อมูล — เลือกช่วงวันที่แล้วกด Sync</p>
                     </div>
@@ -1483,25 +1476,25 @@ function FacebookAdsDashboard() {
                 const ratioGood = p.leadInboxRatio > kpis.ratio * 1.15;
                 const ratioBad  = p.leadInboxRatio > 0 && p.leadInboxRatio < kpis.ratio * 0.85;
 
-                const good = "text-emerald-400 font-bold";
+                const good = "text-os-lime font-bold";
                 const bad  = "text-red-400 font-bold ring-1 ring-red-500/40 rounded px-1.5 py-0.5 bg-red-500/10";
-                const base = "text-foreground/80 font-medium";
+                const base = "text-os-text/80 font-medium";
 
                 return (
                 <tr key={p.pageId || p.pageName}
-                  className="border-b border-border/30 hover:bg-navy-800/40 transition-colors animate-fade-in"
+                  className="border-b border-border/30 hover:bg-os-raised transition-colors animate-fade-in"
                   style={{ animationDelay: `${Math.min(i * 20, 400)}ms` }}>
                   <td className="px-1 sm:px-2 py-2">
                     <Link href={`/page/${p.pageId}?since=${since}&until=${until}`} className="group/link flex items-center gap-1">
-                      <p className="font-semibold text-foreground text-[10px] sm:text-[11px] leading-tight truncate max-w-[140px] sm:max-w-[300px] group-hover/link:text-gold-400 transition-colors" title={p.pageName}>{p.pageName}</p>
-                      <ChevronRight size={10} className="text-foreground-muted/30 group-hover/link:text-gold-400 transition-colors shrink-0" />
+                      <p className="font-semibold text-os-text text-[10px] sm:text-[11px] leading-tight truncate max-w-[140px] sm:max-w-[300px] group-hover/link:text-os-lime transition-colors" title={p.pageName}>{p.pageName}</p>
+                      <ChevronRight size={10} className="text-os-muted/30 group-hover/link:text-os-lime transition-colors shrink-0" />
                     </Link>
                   </td>
                   {showExtraCols && <td className="px-1 sm:px-2 py-2">
-                    <span className="text-[9px] sm:text-[10px] font-mono text-foreground-muted/70 bg-navy-800 px-1.5 py-0.5 rounded">{p.adAccountId || '—'}</span>
+                    <span className="text-[9px] sm:text-[10px] font-mono text-os-muted/70 bg-os-raised px-1.5 py-0.5 rounded">{p.adAccountId || '—'}</span>
                   </td>}
                   {showExtraCols && <td className="px-1 sm:px-2 py-2 text-center"><StatusBadge p={p} /></td>}
-                  {showExtraCols && <td className="px-1 sm:px-2 py-2 text-center text-foreground-muted text-[10px] sm:text-[11px]">{p.totalCampaigns}</td>}
+                  {showExtraCols && <td className="px-1 sm:px-2 py-2 text-center text-os-muted text-[10px] sm:text-[11px]">{p.totalCampaigns}</td>}
                   <td className="px-1 sm:px-2 py-2 text-right whitespace-nowrap text-[10px] sm:text-[11px]">
                     <span className={spendGood ? good : spendBad ? bad : base}>{thb(p.spend)}</span>
                   </td>
@@ -1518,7 +1511,7 @@ function FacebookAdsDashboard() {
                     <span className={cplGood ? good : cplBad ? bad : base}>{thb(p.cpl)}</span>
                   </td>
                   <td className="px-1 sm:px-2 py-2 text-right whitespace-nowrap text-[10px] sm:text-[11px]">
-                    <span className={p.inbox > 0 ? (ratioGood ? good : ratioBad ? bad : base) : "text-foreground-muted/30"}>
+                    <span className={p.inbox > 0 ? (ratioGood ? good : ratioBad ? bad : base) : "text-os-muted/30"}>
                       {p.inbox > 0 ? pct(p.leadInboxRatio) : "—"}
                     </span>
                   </td>
@@ -1529,17 +1522,17 @@ function FacebookAdsDashboard() {
 
             {pages.length > 0 && (
               <tfoot>
-                <tr className="border-t border-white/10 bg-navy-950/40">
-                  <td className="px-4 py-4 text-xs font-bold text-foreground-muted uppercase" colSpan={showExtraCols ? 4 : 1}>
+                <tr className="border-t border-white/10 bg-white/[0.02]">
+                  <td className="px-4 py-4 text-xs font-bold text-os-muted uppercase" colSpan={showExtraCols ? 4 : 1}>
                     รวม {pages.length} เพจ
                   </td>
-                  <td className="px-3 py-4 text-right font-bold text-gold-400 text-sm">{thb(kpis.totalSpend)}</td>
-                  <td className="px-3 py-4 text-right font-bold text-blue-400 text-sm">{num(kpis.totalInbox)}</td>
-                  <td className="px-3 py-4 text-right font-medium text-cyan-400/80 text-[11px]">avg {thb(kpis.avgCPI)}</td>
-                  <td className="px-3 py-4 text-right font-bold text-purple-400 text-sm">{num(kpis.totalLeads)}</td>
-                  <td className="px-3 py-4 text-right font-medium text-orange-400/80 text-[11px]">avg {thb(kpis.avgCPL)}</td>
+                  <td className="px-3 py-4 text-right font-bold text-os-lime text-sm">{thb(kpis.totalSpend)}</td>
+                  <td className="px-3 py-4 text-right font-bold text-os-text text-sm">{num(kpis.totalInbox)}</td>
+                  <td className="px-3 py-4 text-right font-medium text-os-text/80 text-[11px]">avg {thb(kpis.avgCPI)}</td>
+                  <td className="px-3 py-4 text-right font-bold text-os-text text-sm">{num(kpis.totalLeads)}</td>
+                  <td className="px-3 py-4 text-right font-medium text-os-text/80 text-[11px]">avg {thb(kpis.avgCPL)}</td>
                   <td className="px-3 py-4 text-right font-bold">
-                    <span className={`px-2 py-1 rounded-lg text-xs ${kpis.ratio >= 20 ? "bg-emerald-500/10 text-emerald-400" : kpis.ratio >= 10 ? "bg-amber-500/10 text-amber-400" : "bg-red-500/10 text-red-400"}`}>
+                    <span className={`px-2 py-1 rounded-lg text-xs ${kpis.ratio >= 20 ? "bg-os-lime/10 text-os-lime" : kpis.ratio >= 10 ? "bg-amber-500/10 text-amber-400" : "bg-red-500/10 text-red-400"}`}>
                       {pct(kpis.ratio)}
                     </span>
                   </td>
@@ -1554,9 +1547,9 @@ function FacebookAdsDashboard() {
       {view === 'campaign' && (
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
-            <thead className="bg-navy-950/40">
+            <thead className="bg-white/[0.02]">
               <tr className="border-b border-white/10">
-                <th className="px-1 sm:px-3 py-2 text-left text-[10px] font-bold text-foreground-muted uppercase tracking-wider max-w-[140px] sm:max-w-[260px]">Campaign</th>
+                <th className="px-1 sm:px-3 py-2 text-left text-[10px] font-bold text-os-muted uppercase tracking-wider max-w-[140px] sm:max-w-[260px]">Campaign</th>
                 {([
                   ["spend",          "Spend"],
                   ["inbox",          "Inbox"],
@@ -1566,11 +1559,11 @@ function FacebookAdsDashboard() {
                   ["leadInboxRatio", "% L/I"],
                 ] as [SortKey, string][]).map(([key, label]) => (
                   <th key={key} onClick={() => toggleSort(key)}
-                    className="px-1 sm:px-2 py-2 text-[9px] sm:text-[10px] font-bold text-foreground-muted uppercase tracking-wider text-right cursor-pointer hover:text-gold-400 select-none transition-colors whitespace-nowrap">
+                    className="px-1 sm:px-2 py-2 text-[9px] sm:text-[10px] font-bold text-os-muted uppercase tracking-wider text-right cursor-pointer hover:text-os-lime select-none transition-colors whitespace-nowrap">
                     <div className="flex items-center justify-end gap-1">
                       {label}
                       {sortKey === key
-                        ? sortDir === "desc" ? <ChevronDown size={11} className="text-gold-400" /> : <ChevronUp size={11} className="text-gold-400" />
+                        ? sortDir === "desc" ? <ChevronDown size={11} className="text-os-lime" /> : <ChevronUp size={11} className="text-os-lime" />
                         : <ChevronDown size={11} className="opacity-15" />}
                     </div>
                   </th>
@@ -1582,7 +1575,7 @@ function FacebookAdsDashboard() {
               {campaigns.length === 0 ? (
                 <tr>
                   <td colSpan={7} className="px-6 py-16 text-center">
-                    <div className="flex flex-col items-center gap-3 text-foreground-muted">
+                    <div className="flex flex-col items-center gap-3 text-os-muted">
                       <Zap size={28} className="opacity-20" />
                       <p className="text-sm">{search ? `ไม่พบ campaign ที่ตรงกับ "${search}"` : "ยังไม่มีข้อมูล — เลือกช่วงวันที่แล้วกด Sync"}</p>
                     </div>
@@ -1606,22 +1599,22 @@ function FacebookAdsDashboard() {
                 const ratioGood = c.leadInboxRatio > campaignKpis.ratio * 1.15;
                 const ratioBad  = c.leadInboxRatio > 0 && c.leadInboxRatio < campaignKpis.ratio * 0.85;
 
-                const good = "text-emerald-400 font-bold";
+                const good = "text-os-lime font-bold";
                 const bad  = "text-red-400 font-bold ring-1 ring-red-500/40 rounded px-1.5 py-0.5 bg-red-500/10";
-                const base = "text-foreground/80 font-medium";
+                const base = "text-os-text/80 font-medium";
 
                 const statusDot = c.status === "active" ? "bg-emerald-400 animate-pulse" : c.status === "paused" ? "bg-amber-400" : "bg-gray-500";
 
                 return (
                 <tr key={c.id}
-                  className="border-b border-border/30 hover:bg-navy-800/40 transition-colors animate-fade-in"
+                  className="border-b border-border/30 hover:bg-os-raised transition-colors animate-fade-in"
                   style={{ animationDelay: `${Math.min(i * 20, 400)}ms` }}>
                   <td className="px-1 sm:px-2 py-2">
                     <div className="flex items-start gap-1.5">
                       <span className={`mt-1 w-1.5 h-1.5 rounded-full shrink-0 ${statusDot}`} title={c.status} />
                       <div className="min-w-0">
-                        <p className="font-semibold text-foreground text-[10px] sm:text-[11px] leading-tight truncate max-w-[140px] sm:max-w-[240px]" title={c.campaign}>{c.campaign}</p>
-                        <p className="text-[9px] text-foreground-muted/60 truncate max-w-[140px] sm:max-w-[240px]" title={c.pageName}>{c.pageName}</p>
+                        <p className="font-semibold text-os-text text-[10px] sm:text-[11px] leading-tight truncate max-w-[140px] sm:max-w-[240px]" title={c.campaign}>{c.campaign}</p>
+                        <p className="text-[9px] text-os-muted/60 truncate max-w-[140px] sm:max-w-[240px]" title={c.pageName}>{c.pageName}</p>
                       </div>
                     </div>
                   </td>
@@ -1641,7 +1634,7 @@ function FacebookAdsDashboard() {
                     <span className={cplGood ? good : cplBad ? bad : base}>{thb(c.cpl)}</span>
                   </td>
                   <td className="px-1 sm:px-2 py-2 text-right whitespace-nowrap text-[10px] sm:text-[11px]">
-                    <span className={c.inbox > 0 ? (ratioGood ? good : ratioBad ? bad : base) : "text-foreground-muted/30"}>
+                    <span className={c.inbox > 0 ? (ratioGood ? good : ratioBad ? bad : base) : "text-os-muted/30"}>
                       {c.inbox > 0 ? pct(c.leadInboxRatio) : "—"}
                     </span>
                   </td>
@@ -1652,17 +1645,17 @@ function FacebookAdsDashboard() {
 
             {campaigns.length > 0 && (
               <tfoot>
-                <tr className="border-t border-white/10 bg-navy-950/40">
-                  <td className="px-4 py-4 text-xs font-bold text-foreground-muted uppercase">
+                <tr className="border-t border-white/10 bg-white/[0.02]">
+                  <td className="px-4 py-4 text-xs font-bold text-os-muted uppercase">
                     รวม {campaigns.length} campaign
                   </td>
-                  <td className="px-3 py-4 text-right font-bold text-gold-400 text-sm">{thb(campaignKpis.totalSpend)}</td>
-                  <td className="px-3 py-4 text-right font-bold text-blue-400 text-sm">{num(campaignKpis.totalInbox)}</td>
-                  <td className="px-3 py-4 text-right font-medium text-cyan-400/80 text-[11px]">avg {thb(campaignKpis.avgCPI)}</td>
-                  <td className="px-3 py-4 text-right font-bold text-purple-400 text-sm">{num(campaignKpis.totalLeads)}</td>
-                  <td className="px-3 py-4 text-right font-medium text-orange-400/80 text-[11px]">avg {thb(campaignKpis.avgCPL)}</td>
+                  <td className="px-3 py-4 text-right font-bold text-os-lime text-sm">{thb(campaignKpis.totalSpend)}</td>
+                  <td className="px-3 py-4 text-right font-bold text-os-text text-sm">{num(campaignKpis.totalInbox)}</td>
+                  <td className="px-3 py-4 text-right font-medium text-os-text/80 text-[11px]">avg {thb(campaignKpis.avgCPI)}</td>
+                  <td className="px-3 py-4 text-right font-bold text-os-text text-sm">{num(campaignKpis.totalLeads)}</td>
+                  <td className="px-3 py-4 text-right font-medium text-os-text/80 text-[11px]">avg {thb(campaignKpis.avgCPL)}</td>
                   <td className="px-3 py-4 text-right font-bold">
-                    <span className={`px-2 py-1 rounded-lg text-xs ${campaignKpis.ratio >= 20 ? "bg-emerald-500/10 text-emerald-400" : campaignKpis.ratio >= 10 ? "bg-amber-500/10 text-amber-400" : "bg-red-500/10 text-red-400"}`}>
+                    <span className={`px-2 py-1 rounded-lg text-xs ${campaignKpis.ratio >= 20 ? "bg-os-lime/10 text-os-lime" : campaignKpis.ratio >= 10 ? "bg-amber-500/10 text-amber-400" : "bg-red-500/10 text-red-400"}`}>
                       {pct(campaignKpis.ratio)}
                     </span>
                   </td>
@@ -1677,20 +1670,20 @@ function FacebookAdsDashboard() {
       {view === 'service' && globalAdContent.length > 0 && (
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
-            <thead className="bg-navy-950/40">
+            <thead className="bg-white/[0.02]">
               <tr className="border-b border-white/10">
-                  <th className="px-1 sm:px-3 py-2 text-left text-[10px] font-bold text-foreground-muted uppercase tracking-wider max-w-[100px] sm:max-w-[200px]">Service</th>
+                  <th className="px-1 sm:px-3 py-2 text-left text-[10px] font-bold text-os-muted uppercase tracking-wider max-w-[100px] sm:max-w-[200px]">Service</th>
                   {([
                     ['spend', 'Spend'], ['inbox', 'Inbox'], ['cpi', 'CPI'],
                     ['leads', 'Lead'], ['cpl', 'CPL'], ['convRate', '% L/I'],
                   ] as [keyof GlobalAdItem, string][]).map(([k, label]) => (
                     <th key={k}
                       onClick={() => setSvcSort(prev => ({ key: k, dir: prev.key === k && prev.dir === 'desc' ? 'asc' : 'desc' }))}
-                      className="px-1 sm:px-2 py-2 text-[9px] sm:text-[10px] font-bold text-foreground-muted uppercase tracking-wider text-right whitespace-nowrap cursor-pointer hover:text-gold-400 select-none transition-colors">
+                      className="px-1 sm:px-2 py-2 text-[9px] sm:text-[10px] font-bold text-os-muted uppercase tracking-wider text-right whitespace-nowrap cursor-pointer hover:text-os-lime select-none transition-colors">
                       <div className="flex items-center justify-end gap-0.5">
                         {label}
                         {svcSort.key === k
-                          ? (svcSort.dir === 'desc' ? <ChevronDown size={10} className="text-gold-400" /> : <ChevronUp size={10} className="text-gold-400" />)
+                          ? (svcSort.dir === 'desc' ? <ChevronDown size={10} className="text-os-lime" /> : <ChevronUp size={10} className="text-os-lime" />)
                           : <ChevronDown size={10} className="opacity-15" />}
                       </div>
                     </th>
@@ -1713,9 +1706,9 @@ function FacebookAdsDashboard() {
                   const overallCPL = sorted.reduce((s, a) => s + a.leads, 0) > 0 ? sorted.reduce((s, a) => s + a.spend, 0) / sorted.reduce((s, a) => s + a.leads, 0) : 0;
                   const overallRatio = sorted.reduce((s, a) => s + a.inbox, 0) > 0 ? (sorted.reduce((s, a) => s + a.leads, 0) / sorted.reduce((s, a) => s + a.inbox, 0)) * 100 : 0;
 
-                  const good = "text-emerald-400 font-bold";
+                  const good = "text-os-lime font-bold";
                   const bad  = "text-red-400 font-bold ring-1 ring-red-500/40 rounded px-1.5 py-0.5 bg-red-500/10";
-                  const base = "text-foreground/80 font-medium";
+                  const base = "text-os-text/80 font-medium";
 
                   return sorted.map((svc, i) => {
                     const spendGood = svc.spend > 0 && svc.spend < avgSpend * 0.85;
@@ -1733,9 +1726,9 @@ function FacebookAdsDashboard() {
                     const ratioBad  = ratioVal > 0 && ratioVal < overallRatio * 0.85;
 
                     return (
-                    <tr key={svc.adName + i} className="border-b border-white/5 hover:bg-white/5 transition-colors group">
+                    <tr key={svc.adName + i} className="border-b border-white/[0.06] hover:bg-white/5 transition-colors group">
                       <td className="px-1 sm:px-2 py-2">
-                        <p className="font-semibold text-foreground text-[10px] sm:text-[11px] truncate max-w-[140px] sm:max-w-[280px] group-hover:text-gold-400 transition-colors" title={svc.adName}>{svc.adName}</p>
+                        <p className="font-semibold text-os-text text-[10px] sm:text-[11px] truncate max-w-[140px] sm:max-w-[280px] group-hover:text-os-lime transition-colors" title={svc.adName}>{svc.adName}</p>
                       </td>
                       <td className="px-1 sm:px-2 py-2 text-right whitespace-nowrap text-[10px] sm:text-[11px]"><span className={spendGood ? good : spendBad ? bad : base}>{thb(svc.spend)}</span></td>
                       <td className="px-1 sm:px-2 py-2 text-right whitespace-nowrap text-[10px] sm:text-[11px]"><span className={inboxGood ? good : inboxBad ? bad : base}>{num(svc.inbox)}</span></td>
@@ -1743,7 +1736,7 @@ function FacebookAdsDashboard() {
                       <td className="px-1 sm:px-2 py-2 text-right whitespace-nowrap text-[10px] sm:text-[11px]"><span className={leadGood ? good : leadBad ? bad : base}>{svc.leads || "—"}</span></td>
                       <td className="px-1 sm:px-2 py-2 text-right whitespace-nowrap text-[10px] sm:text-[11px]"><span className={cplGood ? good : cplBad ? bad : base}>{svc.leads > 0 ? thb(svc.cpl) : "—"}</span></td>
                       <td className="px-1 sm:px-2 py-2 text-right whitespace-nowrap text-[10px] sm:text-[11px]">
-                        <span className={svc.inbox > 0 ? (ratioGood ? good : ratioBad ? bad : base) : "text-foreground-muted/30"}>
+                        <span className={svc.inbox > 0 ? (ratioGood ? good : ratioBad ? bad : base) : "text-os-muted/30"}>
                           {svc.inbox > 0 ? pct(ratioVal) : "—"}
                         </span>
                       </td>
@@ -1759,24 +1752,24 @@ function FacebookAdsDashboard() {
       {/* ── Performance by Content (grouped by service, Top 3 each) ── */}
       {view === 'content' && globalAdByContent.length > 0 && (
           <div className="overflow-x-auto">
-            <div className="flex items-center gap-4 justify-end px-4 py-2 border-b border-white/5 bg-navy-950/20">
+            <div className="flex items-center gap-4 justify-end px-4 py-2 border-b border-white/[0.06] bg-white/[0.02]">
               <div className="flex items-center gap-2">
-                <span className="text-[10px] text-foreground-muted">Zoom:</span>
-                <div className="flex bg-navy-950 rounded border border-white/5 p-0.5">
+                <span className="text-[10px] text-os-muted">Zoom:</span>
+                <div className="flex bg-os-bg rounded ring-1 ring-white/[0.06] p-0.5">
                   {(['x1', 'x1.5', 'x2'] as const).map(z => (
-                    <button key={z} onClick={() => setContentZoom(z)} className={`px-2 py-0.5 text-[10px] rounded transition-all ${contentZoom === z ? 'bg-white/10 text-white font-bold' : 'text-white/50 hover:text-white'}`}>{z}</button>
+                    <button key={z} onClick={() => setContentZoom(z)} className={`px-2 py-0.5 text-[10px] rounded transition-all ${contentZoom === z ? 'bg-white/10 text-os-text font-bold' : 'text-os-muted hover:text-os-text'}`}>{z}</button>
                   ))}
                 </div>
               </div>
               <div className="flex items-center gap-1">
-                <span className="text-[9px] text-foreground-muted mr-1">Sort Content:</span>
+                <span className="text-[9px] text-os-muted mr-1">Sort Content:</span>
                 {(['spend', 'inbox', 'cpi', 'leads'] as const).map(k => (
                   <button key={k}
                     onClick={() => setSvcSort(prev => ({ key: k, dir: prev.key === k && prev.dir === 'desc' ? 'asc' : 'desc' }))}
                     className={`px-2 py-1 rounded text-[10px] font-medium transition-all ${
                       svcSort.key === k
-                        ? 'bg-gold-500/20 text-gold-400'
-                        : 'text-foreground-muted hover:text-foreground hover:bg-white/5'
+                        ? 'bg-os-lime/20 text-os-lime'
+                        : 'text-os-muted hover:text-os-text hover:bg-white/5'
                     }`}>
                     {k === 'spend' ? 'Spent' : k === 'inbox' ? 'Inbox' : k === 'cpi' ? 'CPI' : 'Lead'}
                     {svcSort.key === k && (svcSort.dir === 'desc' ? ' ↓' : ' ↑')}
@@ -1786,15 +1779,15 @@ function FacebookAdsDashboard() {
             </div>
             
             <table className="w-full text-sm">
-              <thead className="bg-navy-950/40">
+              <thead className="bg-white/[0.02]">
                 <tr className="border-b border-white/10">
                     <th className="px-4 py-2 w-14"></th>
-                    <th className="px-2 py-2 text-left text-[10px] font-bold text-foreground-muted uppercase tracking-wider min-w-[140px]">Content</th>
-                    <th className="px-2 py-2 text-right text-[10px] font-bold text-foreground-muted uppercase tracking-wider">Spent</th>
-                    <th className="px-2 py-2 text-right text-[10px] font-bold text-foreground-muted uppercase tracking-wider">Inbox</th>
-                    <th className="px-2 py-2 text-right text-[10px] font-bold text-foreground-muted uppercase tracking-wider">CPI</th>
-                    <th className="px-2 py-2 text-right text-[10px] font-bold text-foreground-muted uppercase tracking-wider">Lead</th>
-                    <th className="px-2 py-2 text-right text-[10px] font-bold text-foreground-muted uppercase tracking-wider">Conv%</th>
+                    <th className="px-2 py-2 text-left text-[10px] font-bold text-os-muted uppercase tracking-wider min-w-[140px]">Content</th>
+                    <th className="px-2 py-2 text-right text-[10px] font-bold text-os-muted uppercase tracking-wider">Spent</th>
+                    <th className="px-2 py-2 text-right text-[10px] font-bold text-os-muted uppercase tracking-wider">Inbox</th>
+                    <th className="px-2 py-2 text-right text-[10px] font-bold text-os-muted uppercase tracking-wider">CPI</th>
+                    <th className="px-2 py-2 text-right text-[10px] font-bold text-os-muted uppercase tracking-wider">Lead</th>
+                    <th className="px-2 py-2 text-right text-[10px] font-bold text-os-muted uppercase tracking-wider">Conv%</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -1822,12 +1815,12 @@ function FacebookAdsDashboard() {
             return (
               <Fragment key={svcName}>
                 {/* Service group header row */}
-                <tr className="bg-navy-950/20 border-b border-white/5">
+                <tr className="bg-white/[0.02] border-b border-white/[0.06]">
                   <td colSpan={7} className="px-4 py-2.5">
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2">
-                        <span className="text-[11px] font-bold text-purple-400 px-2 py-0.5 rounded-md bg-purple-500/15 border border-purple-500/20">{svcName}</span>
-                        <span className="text-[10px] text-foreground-muted">{items.length} contents · <span className="text-gold-400">{thb(svcTotal)}</span> · <span className="text-blue-400">{num(svcInbox)}</span> ib</span>
+                        <span className="text-[11px] font-bold text-os-text px-2 py-0.5 rounded-md bg-os-violet/15 border border-os-violet/20">{svcName}</span>
+                        <span className="text-[10px] text-os-muted">{items.length} contents · <span className="text-os-lime">{thb(svcTotal)}</span> · <span className="text-os-text">{num(svcInbox)}</span> ib</span>
                       </div>
                       {items.length > 3 && (
                         <button
@@ -1836,7 +1829,7 @@ function FacebookAdsDashboard() {
                             isExpanded ? next.delete(svcName) : next.add(svcName);
                             setExpandedServices(next);
                           }}
-                          className="px-2 py-1 rounded bg-white/5 hover:bg-white/10 text-[10px] text-foreground-muted hover:text-foreground transition-colors flex items-center gap-0.5">
+                          className="px-2 py-1 rounded bg-white/5 hover:bg-white/10 text-[10px] text-os-muted hover:text-os-text transition-colors flex items-center gap-0.5">
                           {isExpanded ? (<><ChevronUp size={11} /> ซ่อน</>) : (<><ChevronDown size={11} /> ดูทั้งหมด ({items.length})</>)}
                         </button>
                       )}
@@ -1867,12 +1860,12 @@ function FacebookAdsDashboard() {
                   }[contentZoom];
                   
                   return displayItems.map((ad, i) => (
-                    <tr key={`${svcName}-${i}`} className="border-b border-white/5 hover:bg-white/5 transition-colors group/row">
+                    <tr key={`${svcName}-${i}`} className="border-b border-white/[0.06] hover:bg-white/5 transition-colors group/row">
                       <td className={zc.tdW}>
                         <div
                           onClick={() => ad.thumbnailUrl && setLightbox({ url: ad.thumbnailUrl, name: ad.adName, spend: ad.spend, inbox: ad.inbox, cpi: ad.cpi, mediaType: ad.mediaType, pageNames: ad.pageNames })}
-                          className={`${zc.imgC} bg-navy-950/50 border border-white/5 overflow-hidden flex items-center justify-center group/thumb relative shadow-inner ${
-                            ad.thumbnailUrl ? "cursor-pointer hover:border-gold-500/50 hover:shadow-gold-500/20" : ""
+                          className={`${zc.imgC} bg-white/[0.02] ring-1 ring-white/[0.06] overflow-hidden flex items-center justify-center group/thumb relative ${
+                            ad.thumbnailUrl ? "cursor-pointer hover:border-os-lime/50 hover:shadow-os-lime/20" : ""
                           }`}>
                           {ad.thumbnailUrl ? (
                             <>
@@ -1883,19 +1876,19 @@ function FacebookAdsDashboard() {
                                   if (fb) (fb as HTMLElement).style.display = "flex";
                                 }} />
                               <div data-fallback style={{ display: "none" }} className="absolute inset-0 items-center justify-center">
-                                <Image size={zc.ic} className="text-foreground-muted/40" />
+                                <Image size={zc.ic} className="text-os-muted/40" />
                               </div>
                               <div className="absolute inset-0 bg-black/0 group-hover/thumb:bg-black/40 transition-all flex items-center justify-center">
-                                <ZoomIn size={zc.ic} className="text-white opacity-0 group-hover/thumb:opacity-100 transition-opacity drop-shadow-md" />
+                                <ZoomIn size={zc.ic} className="text-os-text opacity-0 group-hover/thumb:opacity-100 transition-opacity drop-" />
                               </div>
                               {ad.mediaType === "video" && (
-                                <div className="absolute bottom-1 right-1 bg-black/70 backdrop-blur-sm rounded px-1 py-0.5 shadow-sm">
-                                  <Play size={zc.ic === 14 ? 8 : zc.ic === 18 ? 10 : 12} className="text-white fill-white" />
+                                <div className="absolute bottom-1 right-1 bg-black/70 backdrop-blur-sm rounded px-1 py-0.5">
+                                  <Play size={zc.ic === 14 ? 8 : zc.ic === 18 ? 10 : 12} className="text-os-text fill-white" />
                                 </div>
                               )}
                             </>
                           ) : (
-                            <Image size={zc.ic} className="text-foreground-muted/20" />
+                            <Image size={zc.ic} className="text-os-muted/20" />
                           )}
                         </div>
                       </td>
@@ -1904,34 +1897,34 @@ function FacebookAdsDashboard() {
                           <div className="flex items-center gap-2">
                             {ad.mediaType && (
                               <span className={`${zc.tag} font-bold ${
-                                ad.mediaType === "video" ? "bg-cyan-500/15 text-cyan-400" : "bg-indigo-500/15 text-indigo-400"
+                                ad.mediaType === "video" ? "bg-cyan-500/15 text-os-text" : "bg-indigo-500/15 text-os-text"
                               }`}>{ad.mediaType === "video" ? "VDO" : "IMG"}</span>
                             )}
-                            <span className={`${zc.tagT} px-2 py-1 rounded-lg bg-white/5 text-foreground-muted`}>{ad.adCount} ads</span>
+                            <span className={`${zc.tagT} px-2 py-1 rounded-lg bg-white/5 text-os-muted`}>{ad.adCount} ads</span>
                             {(ad.pageBreakdown ?? []).length > 1 && (
-                              <span className={`${zc.tag} bg-emerald-500/10 text-emerald-400 border border-emerald-500/20`}>{ad.pageBreakdown!.length} เพจ</span>
+                              <span className={`${zc.tag} bg-os-lime/10 text-os-lime border border-os-lime/20`}>{ad.pageBreakdown!.length} เพจ</span>
                             )}
                           </div>
                           {/* Per-page breakdown */}
                           {(ad.pageBreakdown ?? []).map((pg, pi) => (
-                            <div key={pi} className={`${zc.bdT} flex items-center bg-navy-950/30 px-3 py-2 rounded-lg w-fit border border-white/5`} style={{ gap: zc.bdG }}>
-                              <span className="text-foreground-muted/80 font-medium whitespace-normal break-words" style={{ width: zc.bdW[0], flexShrink: 0 }} title={pg.pageName}>{pg.pageName}</span>
-                              <span className="text-rose-400/90 font-bold tabular-nums" style={{ width: zc.bdW[1], textAlign: "right", flexShrink: 0 }}>{thb(pg.spend)}</span>
-                              <span className="text-blue-400/90 font-bold tabular-nums" style={{ width: zc.bdW[2], textAlign: "right", flexShrink: 0 }}>{num(pg.inbox)}<span className="text-[0.75em] ml-1 opacity-60">ib</span></span>
-                              <span className="text-cyan-400/80 font-medium tabular-nums" style={{ width: zc.bdW[3], textAlign: "right", flexShrink: 0 }}><span className="text-[0.75em] opacity-60 mr-1">CPI</span>{pg.inbox > 0 ? thb(pg.spend / pg.inbox) : "—"}</span>
-                              <span className="text-purple-400/90 font-bold tabular-nums" style={{ width: zc.bdW[4], textAlign: "right", flexShrink: 0 }}>{pg.leads}<span className="text-[0.75em] ml-1 opacity-60">ld</span></span>
+                            <div key={pi} className={`${zc.bdT} flex items-center bg-white/[0.02] px-3 py-2 rounded-lg w-fit ring-1 ring-white/[0.06]`} style={{ gap: zc.bdG }}>
+                              <span className="text-os-muted/80 font-medium whitespace-normal break-words" style={{ width: zc.bdW[0], flexShrink: 0 }} title={pg.pageName}>{pg.pageName}</span>
+                              <span className="text-os-text/90 font-bold tabular-nums" style={{ width: zc.bdW[1], textAlign: "right", flexShrink: 0 }}>{thb(pg.spend)}</span>
+                              <span className="text-os-text/90 font-bold tabular-nums" style={{ width: zc.bdW[2], textAlign: "right", flexShrink: 0 }}>{num(pg.inbox)}<span className="text-[0.75em] ml-1 opacity-60">ib</span></span>
+                              <span className="text-os-text/80 font-medium tabular-nums" style={{ width: zc.bdW[3], textAlign: "right", flexShrink: 0 }}><span className="text-[0.75em] opacity-60 mr-1">CPI</span>{pg.inbox > 0 ? thb(pg.spend / pg.inbox) : "—"}</span>
+                              <span className="text-os-text/90 font-bold tabular-nums" style={{ width: zc.bdW[4], textAlign: "right", flexShrink: 0 }}>{pg.leads}<span className="text-[0.75em] ml-1 opacity-60">ld</span></span>
                             </div>
                           ))}
                         </div>
                       </td>
-                      <td className={`px-3 py-3 text-right font-bold text-rose-400 whitespace-nowrap ${zc.mT}`}>{thb(ad.spend)}</td>
-                      <td className={`px-3 py-3 text-right font-bold text-blue-400 whitespace-nowrap ${zc.mT}`}>{ad.inbox}</td>
-                      <td className={`px-3 py-3 text-right font-medium text-cyan-400/80 whitespace-nowrap ${zc.cT}`}>{thb(ad.cpi)}</td>
-                      <td className={`px-3 py-3 text-right font-bold text-purple-400 whitespace-nowrap ${zc.mT}`}>{ad.leads || "—"}</td>
+                      <td className={`px-3 py-3 text-right font-bold text-os-text whitespace-nowrap ${zc.mT}`}>{thb(ad.spend)}</td>
+                      <td className={`px-3 py-3 text-right font-bold text-os-text whitespace-nowrap ${zc.mT}`}>{ad.inbox}</td>
+                      <td className={`px-3 py-3 text-right font-medium text-os-text/80 whitespace-nowrap ${zc.cT}`}>{thb(ad.cpi)}</td>
+                      <td className={`px-3 py-3 text-right font-bold text-os-text whitespace-nowrap ${zc.mT}`}>{ad.leads || "—"}</td>
                       <td className={`px-3 py-3 text-right whitespace-nowrap ${zc.cT}`}>
                         {ad.convRate > 0 ? (
-                          <span className={`${zc.cTag} bg-emerald-500/10 text-emerald-400 font-bold border border-emerald-500/20`}>{pct(ad.convRate)}</span>
-                        ) : <span className="text-foreground-muted/30">—</span>}
+                          <span className={`${zc.cTag} bg-os-lime/10 text-os-lime font-bold border border-os-lime/20`}>{pct(ad.convRate)}</span>
+                        ) : <span className="text-os-muted/30">—</span>}
                       </td>
                     </tr>
                   ));
@@ -1953,28 +1946,28 @@ function FacebookAdsDashboard() {
           <div className="absolute inset-0 bg-black/80 backdrop-blur-sm" />
           <div className="relative z-10 max-w-3xl w-full mx-4 animate-fade-in" onClick={e => e.stopPropagation()}>
             <button onClick={() => setLightbox(null)}
-              className="absolute -top-12 right-0 flex items-center gap-1.5 text-white/60 hover:text-white transition-colors text-sm">
+              className="absolute -top-12 right-0 flex items-center gap-1.5 text-os-muted hover:text-os-text transition-colors text-sm">
               <X size={16} /> ปิด
             </button>
-            <div className="rounded-2xl overflow-hidden border border-border/30 shadow-2xl shadow-black/50">
-              <img src={lightbox.url} alt={lightbox.name} className="w-full h-auto max-h-[80vh] object-contain bg-navy-950" />
+            <div className="rounded-2xl overflow-hidden border border-border/30 shadow-black/50">
+              <img src={lightbox.url} alt={lightbox.name} className="w-full h-auto max-h-[80vh] object-contain bg-os-bg" />
             </div>
             <div className="mt-3 flex flex-wrap items-center gap-3 px-1">
               {lightbox.mediaType && (
                 <span className={`text-xs font-bold px-2 py-0.5 rounded-full ${
                   lightbox.mediaType === "video"
-                    ? "bg-purple-500/20 text-purple-300 border border-purple-500/30"
-                    : "bg-blue-500/20 text-blue-300 border border-blue-500/30"
+                    ? "bg-os-violet/20 text-os-violet border border-os-violet/30"
+                    : "bg-blue-500/20 text-blue-300 border border-white/[0.06]"
                 }`}>
                   {lightbox.mediaType === "video" ? "🎬 Video" : "📷 Image"}
                 </span>
               )}
-              <p className="text-sm font-semibold text-white truncate flex-1" title={lightbox.name}>{lightbox.name}</p>
-              <span className="text-xs text-gold-400 font-bold">{thb(lightbox.spend)}</span>
-              <span className="text-xs text-blue-400">Inbox: {lightbox.inbox}</span>
-              <span className="text-xs text-foreground-muted">CPI: {thb(lightbox.cpi)}</span>
+              <p className="text-sm font-semibold text-os-text truncate flex-1" title={lightbox.name}>{lightbox.name}</p>
+              <span className="text-xs text-os-lime font-bold">{thb(lightbox.spend)}</span>
+              <span className="text-xs text-os-text">Inbox: {lightbox.inbox}</span>
+              <span className="text-xs text-os-muted">CPI: {thb(lightbox.cpi)}</span>
               {(lightbox.pageNames ?? []).length > 0 && (
-                <span className="text-xs text-foreground-muted">เพจ: {(lightbox.pageNames ?? []).join(", ")}</span>
+                <span className="text-xs text-os-muted">เพจ: {(lightbox.pageNames ?? []).join(", ")}</span>
               )}
             </div>
           </div>

@@ -28,12 +28,12 @@ interface PageOption {
 
 const ROLE_OPTIONS = [
   { value: "ceo", label: "CEO", color: "text-amber-400 bg-amber-500/15 border-amber-500/25" },
-  { value: "admin", label: "Admin", color: "text-purple-400 bg-purple-500/15 border-purple-500/25" },
-  { value: "am", label: "AM", color: "text-blue-400 bg-blue-500/15 border-blue-500/25" },
-  { value: "finance", label: "Finance", color: "text-emerald-400 bg-emerald-500/15 border-emerald-500/25" },
-  { value: "content", label: "Content", color: "text-pink-400 bg-pink-500/15 border-pink-500/25" },
-  { value: "ads", label: "Ads", color: "text-cyan-400 bg-cyan-500/15 border-cyan-500/25" },
-  { value: "client", label: "ลูกค้า", color: "text-gold-400 bg-gold-500/15 border-gold-500/25" },
+  { value: "admin", label: "Admin", color: "text-os-text bg-os-violet/15 border-os-violet/25" },
+  { value: "am", label: "AM", color: "text-os-text bg-blue-500/15 border-blue-500/25" },
+  { value: "finance", label: "Finance", color: "text-os-lime bg-os-lime/15 border-os-lime/25" },
+  { value: "content", label: "Content", color: "text-os-text bg-pink-500/15 border-pink-500/25" },
+  { value: "ads", label: "Ads", color: "text-os-text bg-cyan-500/15 border-cyan-500/25" },
+  { value: "client", label: "ลูกค้า", color: "text-os-lime bg-os-lime/15 border-os-lime/25" },
 ];
 
 function getRoleBadge(role: string) {
@@ -213,10 +213,10 @@ function AdminContent() {
     return (
       <div className="flex flex-col items-center justify-center h-64 gap-4">
         <div className="relative w-14 h-14">
-          <div className="absolute inset-0 border-2 border-gold-500/20 rounded-full" />
-          <div className="absolute inset-0 border-2 border-gold-500 border-t-transparent rounded-full animate-spin" />
+          <div className="absolute inset-0 border-2 border-os-lime/20 rounded-full" />
+          <div className="absolute inset-0 border-2 border-os-lime border-t-transparent rounded-full animate-spin" />
         </div>
-        <p className="text-sm text-foreground-muted animate-pulse">กำลังโหลด...</p>
+        <p className="text-sm text-os-muted animate-pulse">กำลังโหลด...</p>
       </div>
     );
   }
@@ -226,13 +226,13 @@ function AdminContent() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-foreground flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-gold-500/20 to-gold-600/10 flex items-center justify-center border border-gold-500/20">
-              <Users size={20} className="text-gold-400" />
+          <h1 className="text-2xl font-bold text-os-text flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-os-lime/20 to-gold-600/10 flex items-center justify-center border border-os-lime/20">
+              <Users size={20} className="text-os-lime" />
             </div>
             จัดการระบบ
           </h1>
-          <p className="text-sm text-foreground-muted mt-1">
+          <p className="text-sm text-os-muted mt-1">
             {tab === "users"
               ? "กำหนดสิทธิ์การเข้าถึง Page สำหรับแต่ละผู้ใช้"
               : tab === "sync"
@@ -243,7 +243,7 @@ function AdminContent() {
         {tab === "users" && (
           <button
             onClick={openCreateModal}
-            className="flex items-center gap-2 px-5 py-2.5 bg-gradient-to-br from-gold-400 to-gold-600 text-navy-950 rounded-xl text-sm font-bold hover:from-gold-300 hover:to-gold-500 transition-all shadow-lg shadow-gold-500/20 active:scale-[0.97]"
+            className="flex items-center gap-2 px-5 py-2.5 bg-gradient-to-br from-os-lime to-gold-600 text-navy-950 rounded-xl text-sm font-bold hover:from-os-lime hover:to-os-lime transition-all shadow-os-lime/20 active:scale-[0.97]"
           >
             <Plus size={16} />
             เพิ่มผู้ใช้ใหม่
@@ -260,7 +260,7 @@ function AdminContent() {
         ] as const).map(([value, label]) => (
           <button key={value} type="button" onClick={() => setTab(value)}
             className={`px-4 py-2.5 text-sm font-bold border-b-2 -mb-px transition-colors ${
-              tab === value ? "text-gold-400 border-gold-500" : "text-foreground-muted border-transparent hover:text-foreground"
+              tab === value ? "text-os-lime border-os-lime" : "text-os-muted border-transparent hover:text-os-text"
             }`}
           >
             {label}
@@ -277,10 +277,10 @@ function AdminContent() {
       {loading ? (
         <div className="flex flex-col items-center justify-center h-64 gap-4">
           <div className="relative w-14 h-14">
-            <div className="absolute inset-0 border-2 border-gold-500/20 rounded-full" />
-            <div className="absolute inset-0 border-2 border-gold-500 border-t-transparent rounded-full animate-spin" />
+            <div className="absolute inset-0 border-2 border-os-lime/20 rounded-full" />
+            <div className="absolute inset-0 border-2 border-os-lime border-t-transparent rounded-full animate-spin" />
           </div>
-          <p className="text-sm text-foreground-muted animate-pulse">กำลังโหลด...</p>
+          <p className="text-sm text-os-muted animate-pulse">กำลังโหลด...</p>
         </div>
       ) : error ? (
         <div className="flex items-center justify-center h-64">
@@ -293,7 +293,7 @@ function AdminContent() {
       <>
       {/* Success Message */}
       {successMsg && (
-        <div className="flex items-center gap-3 px-4 py-3 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-sm font-medium animate-fade-in shadow-lg">
+        <div className="flex items-center gap-3 px-4 py-3 rounded-2xl bg-os-lime/10 border border-os-lime/20 text-os-lime text-sm font-medium animate-fade-in">
           <Check size={16} />
           {successMsg}
         </div>
@@ -301,34 +301,34 @@ function AdminContent() {
 
       {/* Search */}
       <div className="relative max-w-sm">
-        <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-foreground-muted" />
+        <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-os-muted" />
         <input
           type="text" placeholder="ค้นหาผู้ใช้..."
           value={search} onChange={e => setSearch(e.target.value)}
-          className="w-full bg-navy-900 border border-border rounded-xl pl-10 pr-4 py-2.5 text-sm text-foreground placeholder:text-foreground-muted/50 focus:outline-none focus:border-gold-500/50 transition-all"
+          className="w-full bg-os-card border border-border rounded-xl pl-10 pr-4 py-2.5 text-sm text-os-text placeholder:text-os-muted/50 focus:outline-none focus:border-os-lime/50 transition-all"
         />
       </div>
 
       {/* Users Table */}
-      <div className="bg-navy-900/50 border border-border rounded-2xl overflow-hidden shadow-xl">
+      <div className="bg-os-card border border-border rounded-2xl overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-border">
-                <th className="text-left px-4 py-3 text-[11px] font-bold text-foreground-muted uppercase tracking-wider">ผู้ใช้</th>
-                <th className="text-left px-4 py-3 text-[11px] font-bold text-foreground-muted uppercase tracking-wider">Role</th>
-                <th className="text-left px-4 py-3 text-[11px] font-bold text-foreground-muted uppercase tracking-wider">สิทธิ์เข้าถึง Pages</th>
-                <th className="text-left px-4 py-3 text-[11px] font-bold text-foreground-muted uppercase tracking-wider">Login ล่าสุด</th>
-                <th className="text-right px-4 py-3 text-[11px] font-bold text-foreground-muted uppercase tracking-wider">จัดการ</th>
+                <th className="text-left px-4 py-3 text-[11px] font-bold text-os-muted uppercase tracking-wider">ผู้ใช้</th>
+                <th className="text-left px-4 py-3 text-[11px] font-bold text-os-muted uppercase tracking-wider">Role</th>
+                <th className="text-left px-4 py-3 text-[11px] font-bold text-os-muted uppercase tracking-wider">สิทธิ์เข้าถึง Pages</th>
+                <th className="text-left px-4 py-3 text-[11px] font-bold text-os-muted uppercase tracking-wider">Login ล่าสุด</th>
+                <th className="text-right px-4 py-3 text-[11px] font-bold text-os-muted uppercase tracking-wider">จัดการ</th>
               </tr>
             </thead>
             <tbody>
               {filteredUsers.map(u => (
-                <tr key={u.id} className="border-b border-border/50 hover:bg-navy-800/50 transition-colors group">
+                <tr key={u.id} className="border-b border-border/50 hover:bg-os-raised transition-colors group">
                   <td className="px-4 py-3">
                     <div>
-                      <p className="font-medium text-foreground">{u.displayName}</p>
-                      <p className="text-xs text-foreground-muted">{u.email}</p>
+                      <p className="font-medium text-os-text">{u.displayName}</p>
+                      <p className="text-xs text-os-muted">{u.email}</p>
                     </div>
                   </td>
                   <td className="px-4 py-3">{getRoleBadge(u.role)}</td>
@@ -338,7 +338,7 @@ function AdminContent() {
                         {u.allowedPages.map(pid => {
                           const page = allPages.find(p => p.pageId === pid);
                           return (
-                            <span key={pid} className="text-[10px] px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-400 border border-blue-500/20 font-medium" title={pid}>
+                            <span key={pid} className="text-[10px] px-2 py-0.5 rounded-full bg-white/[0.04] text-os-text border border-white/[0.06] font-medium" title={pid}>
                               {page?.pageName || pid}
                             </span>
                           );
@@ -347,10 +347,10 @@ function AdminContent() {
                     ) : u.role === "client" ? (
                       <span className="text-xs text-amber-400/80">⚠️ ยังไม่กำหนด</span>
                     ) : (
-                      <span className="text-xs text-foreground-muted">ทั้งหมด</span>
+                      <span className="text-xs text-os-muted">ทั้งหมด</span>
                     )}
                   </td>
-                  <td className="px-4 py-3 text-xs text-foreground-muted">
+                  <td className="px-4 py-3 text-xs text-os-muted">
                     {u.lastSignIn
                       ? new Date(u.lastSignIn).toLocaleString("th-TH", { dateStyle: "short", timeStyle: "short" })
                       : "—"}
@@ -359,7 +359,7 @@ function AdminContent() {
                     <div className="flex items-center justify-end gap-1.5 opacity-0 group-hover:opacity-100 transition-opacity">
                       <button
                         onClick={() => openEditModal(u)}
-                        className="p-1.5 rounded-lg hover:bg-gold-500/15 text-foreground-muted hover:text-gold-400 transition-colors"
+                        className="p-1.5 rounded-lg hover:bg-os-lime/15 text-os-muted hover:text-os-lime transition-colors"
                         title="แก้ไข"
                       >
                         <Pencil size={14} />
@@ -367,7 +367,7 @@ function AdminContent() {
                       <button
                         onClick={() => handleDelete(u.id, u.email)}
                         disabled={deleting === u.id || u.email === authUser?.username}
-                        className="p-1.5 rounded-lg hover:bg-red-500/15 text-foreground-muted hover:text-red-400 transition-colors disabled:opacity-30"
+                        className="p-1.5 rounded-lg hover:bg-red-500/15 text-os-muted hover:text-red-400 transition-colors disabled:opacity-30"
                         title={u.email === authUser?.username ? "ลบตัวเองไม่ได้" : "ลบ"}
                       >
                         {deleting === u.id ? <Loader2 size={14} className="animate-spin" /> : <Trash2 size={14} />}
@@ -378,7 +378,7 @@ function AdminContent() {
               ))}
               {filteredUsers.length === 0 && (
                 <tr>
-                  <td colSpan={5} className="text-center py-12 text-foreground-muted text-sm">
+                  <td colSpan={5} className="text-center py-12 text-os-muted text-sm">
                     ไม่พบผู้ใช้
                   </td>
                 </tr>
@@ -392,15 +392,15 @@ function AdminContent() {
       {modal && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-sm animate-fade-in" onClick={() => setModal(null)}>
           <div
-            className="bg-navy-900 border border-border rounded-3xl shadow-2xl w-full max-w-lg mx-4 max-h-[90vh] overflow-y-auto"
+            className="bg-os-card border border-border rounded-2xl w-full max-w-lg mx-4 max-h-[90vh] overflow-y-auto"
             onClick={e => e.stopPropagation()}
           >
             {/* Modal Header */}
             <div className="flex items-center justify-between px-6 py-4 border-b border-border">
-              <h2 className="text-lg font-bold text-foreground">
+              <h2 className="text-lg font-bold text-os-text">
                 {modal === "create" ? "เพิ่มผู้ใช้ใหม่" : `แก้ไข ${editingUser?.email}`}
               </h2>
-              <button onClick={() => setModal(null)} className="p-1 rounded-lg hover:bg-navy-800 text-foreground-muted">
+              <button onClick={() => setModal(null)} className="p-1 rounded-lg hover:bg-os-raised text-os-muted">
                 <X size={18} />
               </button>
             </div>
@@ -416,7 +416,7 @@ function AdminContent() {
 
               {/* Email */}
               <div className="space-y-1.5">
-                <label className="text-[11px] font-bold text-foreground-muted uppercase tracking-wider">
+                <label className="text-[11px] font-bold text-os-muted uppercase tracking-wider">
                   อีเมล {modal === "create" && <span className="text-red-400">*</span>}
                 </label>
                 <input
@@ -424,14 +424,14 @@ function AdminContent() {
                   onChange={e => setFormEmail(e.target.value)}
                   disabled={modal === "edit"}
                   placeholder="user@example.com"
-                  className="w-full bg-navy-950/50 border border-border rounded-xl px-4 py-3 text-sm text-foreground placeholder:text-foreground-muted/30 focus:outline-none focus:border-gold-500/50 transition-all disabled:opacity-50"
+                  className="w-full bg-white/[0.02] border border-border rounded-xl px-4 py-3 text-sm text-os-text placeholder:text-os-muted/30 focus:outline-none focus:border-os-lime/50 transition-all disabled:opacity-50"
                 />
               </div>
 
               {/* Password */}
               {modal === "create" && (
                 <div className="space-y-1.5">
-                  <label className="text-[11px] font-bold text-foreground-muted uppercase tracking-wider">
+                  <label className="text-[11px] font-bold text-os-muted uppercase tracking-wider">
                     รหัสผ่าน <span className="text-red-400">*</span>
                   </label>
                   <div className="relative">
@@ -440,10 +440,10 @@ function AdminContent() {
                       value={formPassword}
                       onChange={e => setFormPassword(e.target.value)}
                       placeholder="อย่างน้อย 6 ตัวอักษร"
-                      className="w-full bg-navy-950/50 border border-border rounded-xl px-4 py-3 pr-10 text-sm text-foreground placeholder:text-foreground-muted/30 focus:outline-none focus:border-gold-500/50 transition-all"
+                      className="w-full bg-white/[0.02] border border-border rounded-xl px-4 py-3 pr-10 text-sm text-os-text placeholder:text-os-muted/30 focus:outline-none focus:border-os-lime/50 transition-all"
                     />
                     <button type="button" onClick={() => setShowPassword(!showPassword)}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-foreground-muted hover:text-foreground">
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-os-muted hover:text-os-text">
                       {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
                     </button>
                   </div>
@@ -452,20 +452,20 @@ function AdminContent() {
 
               {/* Display Name */}
               <div className="space-y-1.5">
-                <label className="text-[11px] font-bold text-foreground-muted uppercase tracking-wider">
+                <label className="text-[11px] font-bold text-os-muted uppercase tracking-wider">
                   ชื่อแสดง (ไม่บังคับ)
                 </label>
                 <input
                   type="text" value={formDisplayName}
                   onChange={e => setFormDisplayName(e.target.value)}
                   placeholder="ชื่อที่จะแสดงในระบบ"
-                  className="w-full bg-navy-950/50 border border-border rounded-xl px-4 py-3 text-sm text-foreground placeholder:text-foreground-muted/30 focus:outline-none focus:border-gold-500/50 transition-all"
+                  className="w-full bg-white/[0.02] border border-border rounded-xl px-4 py-3 text-sm text-os-text placeholder:text-os-muted/30 focus:outline-none focus:border-os-lime/50 transition-all"
                 />
               </div>
 
               {/* Role */}
               <div className="space-y-1.5">
-                <label className="text-[11px] font-bold text-foreground-muted uppercase tracking-wider">
+                <label className="text-[11px] font-bold text-os-muted uppercase tracking-wider">
                   Role
                 </label>
                 <div className="grid grid-cols-4 gap-1.5">
@@ -476,7 +476,7 @@ function AdminContent() {
                       className={`px-3 py-2 rounded-xl text-xs font-bold border transition-all ${
                         formRole === opt.value
                           ? opt.color
-                          : "text-foreground-muted border-border hover:border-foreground-muted/50 bg-navy-950/50"
+                          : "text-os-muted border-border hover:border-foreground-muted/50 bg-white/[0.02]"
                       }`}
                     >
                       {opt.label}
@@ -489,21 +489,21 @@ function AdminContent() {
               {formRole === "client" && (
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
-                    <label className="text-[11px] font-bold text-foreground-muted uppercase tracking-wider">
+                    <label className="text-[11px] font-bold text-os-muted uppercase tracking-wider">
                       Pages ที่อนุญาต
                     </label>
-                    <span className="text-[10px] text-gold-400 font-medium">
+                    <span className="text-[10px] text-os-lime font-medium">
                       เลือกแล้ว {formAllowedPages.length} เพจ
                     </span>
                   </div>
 
                   {/* Page search */}
                   <div className="relative">
-                    <Search size={14} className="absolute left-3 top-2.5 text-foreground-muted" />
+                    <Search size={14} className="absolute left-3 top-2.5 text-os-muted" />
                     <input
                       type="text" placeholder="ค้นหาเพจ..."
                       value={pageSearchQuery} onChange={e => setPageSearchQuery(e.target.value)}
-                      className="w-full bg-navy-950/50 border border-border rounded-lg pl-8 pr-3 py-2 text-xs text-foreground placeholder:text-foreground-muted/30 focus:outline-none focus:border-gold-500/50"
+                      className="w-full bg-white/[0.02] border border-border rounded-lg pl-8 pr-3 py-2 text-xs text-os-text placeholder:text-os-muted/30 focus:outline-none focus:border-os-lime/50"
                     />
                   </div>
 
@@ -511,18 +511,18 @@ function AdminContent() {
                   <div className="flex gap-2">
                     <button type="button"
                       onClick={() => setFormAllowedPages(filteredPageOptions.map(p => p.pageId))}
-                      className="text-[10px] text-gold-400 hover:text-gold-300 font-medium">
+                      className="text-[10px] text-os-lime hover:text-os-lime font-medium">
                       เลือกทั้งหมด
                     </button>
                     <span className="text-[9px] text-white/10">|</span>
                     <button type="button"
                       onClick={() => setFormAllowedPages([])}
-                      className="text-[10px] text-gold-400 hover:text-gold-300 font-medium">
+                      className="text-[10px] text-os-lime hover:text-os-lime font-medium">
                       ยกเลิกทั้งหมด
                     </button>
                   </div>
 
-                  <div className="max-h-48 overflow-y-auto space-y-1 border border-border rounded-xl p-2 bg-navy-950/30">
+                  <div className="max-h-48 overflow-y-auto space-y-1 border border-border rounded-xl p-2 bg-white/[0.02]">
                     {filteredPageOptions.map(page => {
                       const selected = formAllowedPages.includes(page.pageId);
                       return (
@@ -531,12 +531,12 @@ function AdminContent() {
                           onClick={() => togglePage(page.pageId)}
                           className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs transition-all ${
                             selected
-                              ? "bg-gold-500/10 text-foreground border border-gold-500/20"
-                              : "text-foreground-muted hover:bg-navy-800 border border-transparent"
+                              ? "bg-os-lime/10 text-os-text border border-os-lime/20"
+                              : "text-os-muted hover:bg-os-raised border border-transparent"
                           }`}
                         >
                           <div className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 ${
-                            selected ? "bg-gold-500 border-gold-500" : "border-border"
+                            selected ? "bg-os-lime border-os-lime" : "border-border"
                           }`}>
                             {selected && <Check size={10} className="text-navy-950" />}
                           </div>
@@ -545,7 +545,7 @@ function AdminContent() {
                       );
                     })}
                     {filteredPageOptions.length === 0 && (
-                      <p className="text-center py-4 text-xs text-foreground-muted">ไม่พบเพจ</p>
+                      <p className="text-center py-4 text-xs text-os-muted">ไม่พบเพจ</p>
                     )}
                   </div>
 
@@ -561,11 +561,11 @@ function AdminContent() {
               {/* Actions */}
               <div className="flex gap-3 pt-2">
                 <button type="button" onClick={() => setModal(null)}
-                  className="flex-1 px-4 py-3 rounded-xl text-sm font-medium text-foreground-muted border border-border hover:bg-navy-800 transition-colors">
+                  className="flex-1 px-4 py-3 rounded-xl text-sm font-medium text-os-muted border border-border hover:bg-os-raised transition-colors">
                   ยกเลิก
                 </button>
                 <button type="submit" disabled={submitting}
-                  className="flex-1 flex items-center justify-center gap-2 px-4 py-3 bg-gradient-to-br from-gold-400 to-gold-600 text-navy-950 rounded-xl text-sm font-bold hover:from-gold-300 hover:to-gold-500 transition-all shadow-lg shadow-gold-500/20 disabled:opacity-60">
+                  className="flex-1 flex items-center justify-center gap-2 px-4 py-3 bg-gradient-to-br from-os-lime to-gold-600 text-navy-950 rounded-xl text-sm font-bold hover:from-os-lime hover:to-os-lime transition-all shadow-os-lime/20 disabled:opacity-60">
                   {submitting ? <Loader2 size={16} className="animate-spin" /> : modal === "create" ? <Plus size={16} /> : <Check size={16} />}
                   {modal === "create" ? "สร้างผู้ใช้" : "บันทึก"}
                 </button>
@@ -586,7 +586,7 @@ export default function AdminPage() {
   return (
     <Suspense fallback={
       <div className="flex items-center justify-center min-h-[50vh]">
-        <div className="text-foreground-muted">Loading...</div>
+        <div className="text-os-muted">Loading...</div>
       </div>
     }>
       <AdminContent />
