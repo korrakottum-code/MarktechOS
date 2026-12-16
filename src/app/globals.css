@@ -151,3 +151,28 @@ body {
 .exporting-pdf .overflow-x-auto {
   overflow-x: hidden !important;
 }
+
+/* ── Agency OS theme (used only inside the (agency) route group) ─────────── */
+@theme {
+  --color-os-bg: #0a0a0c;
+  --color-os-panel: #0f0f12;
+  --color-os-card: #141418;
+  --color-os-raised: #1c1c22;
+  --color-os-line: #26262e;
+  --color-os-text: #f4f4f6;
+  --color-os-muted: #a6a6b2;
+  --color-os-faint: #6e6e7a;
+  --color-os-lime: #c6f36b;
+  --color-os-lime-strong: #b4e74a;
+  --color-os-violet: #9b8cff;
+}
+.agency-os {
+  font-family: var(--font-os-latin), var(--font-os-thai), sans-serif;
+  font-size: 15px;
+  line-height: 1.6;
+  letter-spacing: 0.005em;
+  font-feature-settings: "tnum" 1;
+}
+.agency-os ::-webkit-scrollbar-track { background: transparent; }
+.agency-os ::-webkit-scrollbar-thumb { background: #2a2a33; }
+.agency-os ::-webkit-scrollbar-thumb:hover { background: #c6f36b; }
