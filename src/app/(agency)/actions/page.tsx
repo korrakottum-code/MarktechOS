@@ -10,7 +10,7 @@ import {
 // ── Types (mirror /api/actions) ──────────────────────────────────────────────
 type Level = "urgent" | "today" | "routine";
 type Area = "ads" | "chat" | "data" | "routine";
-type Who = "owner" | "accountOwner" | "ads" | "chatLead" | "chatAdmin" | "tech";
+type Who = "am" | "ae" | "pm" | "adOpt" | "graphic" | "clinicAdmin" | "tech";
 interface ActionItem {
   id: string; level: Level; area: Area; who: Who; due: string;
   pageId: string; pageName: string; owner?: string; title: string; evidence: string; todo: string[];
@@ -22,10 +22,10 @@ interface ActionsData {
 }
 
 const WHO_LABEL: Record<Who, string> = {
-  owner: "เจ้าของ", accountOwner: "ผู้ดูแลลูกค้า", ads: "คนยิงแอด",
-  chatLead: "หัวหน้าแอดมิน", chatAdmin: "แอดมิน", tech: "ทีมระบบ",
+  am: "AM", ae: "AE", pm: "Project Manager", adOpt: "Ad Opt", graphic: "Graphic",
+  clinicAdmin: "แอดมินคลินิก", tech: "ทีมระบบ",
 };
-const WHO_ORDER: Who[] = ["owner", "accountOwner", "ads", "chatLead", "chatAdmin", "tech"];
+const WHO_ORDER: Who[] = ["am", "ae", "pm", "adOpt", "graphic", "clinicAdmin", "tech"];
 
 const LEVEL_STYLE: Record<Level, { label: string; note: string; dot: string; bar: string; text: string; soft: string }> = {
   urgent: { label: "ด่วน", note: "ก่อนเที่ยง", dot: "bg-rose-400", bar: "bg-rose-400", text: "text-rose-300", soft: "bg-rose-400/10" },
