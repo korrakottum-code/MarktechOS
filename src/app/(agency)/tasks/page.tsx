@@ -123,9 +123,9 @@ export default function TasksPage() {
             <h1 className="mt-3 text-[28px] font-bold tracking-tight text-os-text">งานที่มอบหมาย</h1>
             <p className="mt-1 max-w-xl text-sm text-os-muted">จดงานตอนประชุม ใส่คนรับกับวันส่ง แล้วงานจะเด้งในหน้างานวันนี้ของคนนั้นจนกว่าจะติ๊กเสร็จ</p>
           </div>
-          <div className="flex gap-3">
+          <div className="grid grid-cols-3 gap-2 sm:flex sm:gap-3">
             {(["overdue", "today", "soon"] as DueBucket[]).map(b => (
-              <div key={b} className="min-w-[110px] rounded-2xl bg-white/[0.04] px-4 py-3 ring-1 ring-white/[0.06]">
+              <div key={b} className="rounded-2xl sm:min-w-[110px] bg-white/[0.04] px-3 py-3 sm:px-4 ring-1 ring-white/[0.06]">
                 <p className="flex items-center gap-1.5 text-[12px] text-os-muted"><span className={`h-1.5 w-1.5 rounded-full ${BUCKET[b].dot}`} />{BUCKET[b].label}</p>
                 <p className="mt-1 text-[28px] font-bold leading-none text-os-text">{count(b)}</p>
               </div>

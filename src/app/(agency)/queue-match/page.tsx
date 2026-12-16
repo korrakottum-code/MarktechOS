@@ -110,7 +110,7 @@ function UploadPanel({ pages, onDone }: { pages: PageItem[]; onDone: () => void 
     }
   };
 
-  const input = "w-full rounded-xl bg-os-bg/70 px-3 py-2 text-sm text-os-text ring-1 ring-white/[0.08] outline-none transition focus:ring-os-lime/50";
+  const input = "w-full min-w-0 rounded-xl bg-os-bg/70 px-3 py-2 text-sm text-os-text ring-1 ring-white/[0.08] outline-none transition focus:ring-os-lime/50";
 
   return (
     <div className="rounded-[20px] bg-os-card p-5 ring-1 ring-white/[0.06] lg:p-6">
@@ -133,7 +133,7 @@ function UploadPanel({ pages, onDone }: { pages: PageItem[]; onDone: () => void 
             <span className="min-w-0 flex-1 truncate text-[13px] text-os-muted">{file ? file.name : "เลือกไฟล์ .xlsx ที่ดาวน์โหลดจาก Google Sheets"}</span>
             <input type="file" accept=".xlsx" className="hidden" onChange={e => pickFile(e.target.files?.[0] ?? null)} />
           </label>
-          <div className="mt-3 grid grid-cols-2 gap-2">
+          <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
             <label className="text-[12px] text-os-muted">ชื่อคลินิก
               <input value={clinicName} onChange={e => setClinicName(e.target.value)} className={`mt-1 ${input}`} />
             </label>
@@ -241,7 +241,7 @@ export default function QueueMatchPage() {
               คิวไหนมาจากแชทจริง และแชทที่ระบบนับว่าปิดได้ มีคิวจริงในชีตรองรับไหม
             </p>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
             <div className="rounded-2xl bg-white/[0.04] px-4 py-2.5 ring-1 ring-white/[0.06]">
               <p className="text-[12px] text-os-muted">เดือน</p>
               <input type="month" value={month} onChange={e => setMonth(e.target.value)}
@@ -276,13 +276,13 @@ export default function QueueMatchPage() {
                   const w = total.bookings ? Math.max(8, (f.value / total.bookings) * 100) : 8;
                   return (
                     <div key={f.label} className="flex items-center gap-4">
-                      <p className="w-[120px] shrink-0 text-[13px] text-os-muted">{f.label}</p>
+                      <p className="w-[88px] shrink-0 sm:w-[120px] text-[13px] text-os-muted">{f.label}</p>
                       <div className="relative h-11 flex-1">
                         <div className={`flex h-full items-center rounded-xl bg-gradient-to-r ${f.cls} px-3 transition-all duration-700`} style={{ width: `${w}%` }}>
                           <span className="text-[15px] font-bold text-white drop-shadow">{fmt(f.value)}</span>
                         </div>
                       </div>
-                      <p className="w-[150px] shrink-0 text-right text-[12px] text-os-muted">{f.sub}</p>
+                      <p className="hidden w-[150px] shrink-0 text-right sm:block text-[12px] text-os-muted">{f.sub}</p>
                     </div>
                   );
                 })}

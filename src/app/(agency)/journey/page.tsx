@@ -103,7 +103,8 @@ function JourneyFlow({ s }: { s: Stats }) {
   const data = useMemo(() => buildFlow(s), [s]);
   if (data.links.length === 0) return <p className="text-sm text-os-muted">ยังไม่มีข้อมูลในช่วงนี้</p>;
   return (
-    <div className="h-[380px]">
+    <div className="-mx-2 overflow-x-auto px-2">
+    <div className="h-[380px] min-w-[640px]">
       <ResponsiveContainer width="100%" height="100%">
         <Sankey
           data={data}
@@ -117,6 +118,7 @@ function JourneyFlow({ s }: { s: Stats }) {
           <Tooltip formatter={(v: unknown) => num(Number(v))} />
         </Sankey>
       </ResponsiveContainer>
+    </div>
     </div>
   );
 }
