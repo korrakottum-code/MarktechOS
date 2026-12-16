@@ -107,7 +107,7 @@ function SidebarBody({ onNavigate }: { onNavigate?: () => void }) {
       <Logo />
       <Nav onNavigate={onNavigate} />
       <div className="mt-auto space-y-3">
-        <Link href="/" className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-[13px] text-os-faint transition hover:text-os-muted">
+        <Link href="/?classic=1" className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-[13px] text-os-faint transition hover:text-os-muted">
           <ArrowLeftRight size={15} /> ไปหน้ารายงานแอดเดิม
         </Link>
         <UserCard />
