@@ -284,3 +284,23 @@ model TeamTask {
   @@index([status, dueDate])
   @@index([assignee])
 }
+
+// ── Agency OS: money a customer paid or promised, from any source ────────────
+// Today the only source is the clinic queue sheet (deposit and the price the
+// admin typed). Real bills or a POS export later go in the same table with their
+// own source, so reports can prefer "pos" > "bill" > "queue_sheet" per clinic
+// without changing the reports. Customers are linked through ContactKey hashes.
+model SaleRecord {
+  id         String   @id                // source|clinicKey|source row id
+  source     String                      // queue_sheet | bill | pos
+  kind       String                      // deposit | price | paid | refund
+  clinicKey  String
+  refId      String   @default("")       // e.g. QueueBooking.id or the POS receipt no.
+  date       String                      // "YYYY-MM-DD" (Bangkok) the money moved or was booked
+  amount     Int                         // baht; refunds are negative
+  service    String   @default("")
+  createdAt  DateTime @default(now())
+
+  @@index([clinicKey, date])
+  @@index([source, clinicKey])
+}

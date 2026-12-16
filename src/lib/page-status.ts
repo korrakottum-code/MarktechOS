@@ -53,3 +53,32 @@ export function statusOf(flags: boolean[], slow: boolean, spent28: number): Page
   const n = flags.filter(Boolean).length;
   return n >= 2 ? "red" : n === 1 || slow ? "yellow" : "green";
 }
+
+// ── Why did chats drop? ──────────────────────────────────────────────────────
+// Chats = spend ÷ CPM × 1000 × CTR × chats per click. Comparing the last 3 days
+// with the 7 days before splits a drop into those four parts, so the task says
+// which lever moved instead of only "chats are down". Numbers only, no AI guess.
+export interface FunnelDay { spend: number; impressions: number; clicks: number; inbox: number }
+export interface Cause { key: "spend" | "cpm" | "ctr" | "conv"; label: string; change: number; fix: string }
+
+export function diagnose(days: FunnelDay[]): Cause[] {
+  const n = days.length;
+  const tot = (from: number, to: number) => days.slice(from, to).reduce(
+    (a, d) => ({ spend: a.spend + d.spend, impressions: a.impressions + d.impressions, clicks: a.clicks + d.clicks, inbox: a.inbox + d.inbox }),
+    { spend: 0, impressions: 0, clicks: 0, inbox: 0 });
+  const b = tot(n - 10, n - 3), r = tot(n - 3, n);
+  if (b.impressions === 0 || b.clicks === 0 || r.impressions === 0) return [];
+  const perDay = (x: number, d: number) => x / d;
+  const parts: Cause[] = [
+    { key: "spend", label: "ใช้เงินต่อวันลดลง", change: perDay(r.spend, 3) / perDay(b.spend, 7) - 1,
+      fix: "เช็กงบ บัตร หรือแอดที่ถูกปิด/ถูกปฏิเสธ" },
+    { key: "cpm", label: "ค่าการมองเห็น (CPM) แพงขึ้น", change: (b.spend / b.impressions) / (r.spend / r.impressions) - 1,
+      fix: "กลุ่มเป้าหมายแคบหรือแข่งสูง ลองขยายกลุ่มหรือเปลี่ยนตำแหน่งแสดงผล" },
+    { key: "ctr", label: "คนกดแอดน้อยลง (CTR)", change: (r.clicks / r.impressions) / (b.clicks / b.impressions) - 1,
+      fix: "ครีเอทีฟล้า ให้ Graphic ทำชิ้นใหม่ หรือสลับแอดตัวที่เคยดี" },
+    { key: "conv", label: "กดแล้วทักน้อยลง", change: r.clicks > 0 && b.inbox > 0 ? (r.inbox / r.clicks) / (b.inbox / b.clicks) - 1 : 0,
+      fix: "เช็กข้อความต้อนรับ/คำถามอัตโนมัติ และโปรในแอดว่ายังตรงกับที่ลูกค้าเห็น" },
+  ];
+  // Worst first; only parts that fell by at least 10% count as a cause.
+  return parts.filter(p => p.change <= -0.1).sort((a, b) => a.change - b.change);
+}

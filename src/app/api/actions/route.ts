@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/server/prisma";
 import { AuthenticationError, getPageAccessForCurrentUser } from "@/lib/server/allowed-pages";
-import { fastChecks } from "@/lib/page-status";
+import { diagnose, fastChecks, type FunnelDay } from "@/lib/page-status";
 
 // ── GET /api/actions ─────────────────────────────────────────────────────────
 // "What the team must do today, and by when." Every task comes from a fixed
@@ -100,8 +100,9 @@ export async function GET() {
     prisma.adsSyncRun.findFirst({ where: { status: "completed" }, orderBy: { completedAt: "desc" } }),
     prisma.pageNameCache.findMany(),
     prisma.pageOwner.findMany(allowedPages ? { where: { pageId: { in: allowedPages } } } : undefined),
-    prisma.$queryRaw<{ pageId: string; date: string; spend: number; inbox: number }[]>(Prisma.sql`
-      SELECT "pageId", date, SUM(spend)::float AS spend, SUM(inbox)::float AS inbox
+    prisma.$queryRaw<{ pageId: string; date: string; spend: number; inbox: number; impressions: number; clicks: number }[]>(Prisma.sql`
+      SELECT "pageId", date, SUM(spend)::float AS spend, SUM(inbox)::float AS inbox,
+        SUM(impressions)::float AS impressions, SUM(clicks)::float AS clicks
       FROM "AdsMetricDaily"
       WHERE date BETWEEN ${fast0} AND ${day} AND "pageId" <> '' ${pageAnd}
       GROUP BY "pageId", date
@@ -169,27 +170,33 @@ export async function GET() {
   // ── Red pages (same rules as ภาพรวมบัญชี): last 3 days and yesterday vs the 7 days before.
   // Only when no ads task above already covers the page, so the team gets one task per page.
   const tenDays = Array.from({ length: 10 }, (_, i) => addDays(fast0, i));
-  const daily = new Map<string, Map<string, { spend: number; inbox: number }>>();
+  const daily = new Map<string, Map<string, FunnelDay>>();
   for (const r of dailyRows) {
     if (!daily.has(r.pageId)) daily.set(r.pageId, new Map());
-    daily.get(r.pageId)!.set(r.date, { spend: r.spend, inbox: r.inbox });
+    daily.get(r.pageId)!.set(r.date, { spend: r.spend, inbox: r.inbox, impressions: r.impressions, clicks: r.clicks });
   }
   const covered = new Set(items.filter(i => i.area === "ads").map(i => i.pageId));
   for (const [pageId, m] of daily) {
     if (covered.has(pageId)) continue;
-    const f = fastChecks(tenDays.map(d => m.get(d) ?? { spend: 0, inbox: 0 }));
+    const series = tenDays.map(d => m.get(d) ?? { spend: 0, inbox: 0, impressions: 0, clicks: 0 });
+    const f = fastChecks(series);
     if (f.flags.filter(Boolean).length < 2) continue;
     const why = [
       f.flags[0] && `แชท 3 วันล่าสุดเฉลี่ย ${f.recent.inbox.toFixed(1)}/วัน จาก ${f.base.inbox.toFixed(1)}/วัน`,
       f.flags[1] && `ค่าแชท 3 วันล่าสุด ${f.recent.cpi == null ? "ไม่มีแชท" : baht(f.recent.cpi)} จาก ${f.base.cpi == null ? "–" : baht(f.base.cpi)}`,
       f.flags[2] && `เมื่อวาน ${f.y.inbox} แชท ใช้ ${baht(f.y.spend)}`,
     ].filter(Boolean).join(" · ");
+    const causes = diagnose(series);
+    const causeText = causes.length
+      ? ` · สาเหตุหลัก: ${causes.slice(0, 2).map(c => `${c.label} ${Math.round(Math.abs(c.change) * 100)}%`).join(", ")}`
+      : "";
     items.push({
       id: `red-${pageId}-${day}`, level: "urgent", area: "ads", who: "adOpt", due: "ก่อน 12:00 วันนี้",
       pageId, pageName: pageName(pageId),
       title: "เพจเป็นสีแดงในภาพรวมบัญชี",
-      evidence: why,
+      evidence: why + causeText,
       todo: [
+        ...causes.slice(0, 2).map(c => c.fix),
         "เปิดรายงานแอดของเพจนี้ ดูว่าแอดตัวไหนแชทลดหรือแพงขึ้น แล้วปรับหรือปิดวันนี้",
         "ถ้าแอดปกติแต่แชทยังลด ให้ AE เช็กกับแอดมินคลินิกว่ามีอะไรเปลี่ยนไหม",
         "แจ้งลูกค้าว่าเห็นแล้วและกำลังแก้อะไร",
@@ -238,6 +245,47 @@ export async function GET() {
       todo: ["ต่ออายุหรือขอ token ของเพจนี้ใน Pancake ใหม่"],
     });
   }
+  // ── Data quality: numbers that can't be right, and pages we can't see chats for ──
+  const synced = new Set(syncStates.map(s => s.pageId));
+  const chatsOf = new Map(chatRows.map(r => [r.pageId, r.n7]));
+  const noChat: { pageId: string; spend7: number }[] = [];
+  for (const [pageId, m] of daily) {
+    const last7 = tenDays.slice(3).map(d => m.get(d) ?? { spend: 0, inbox: 0, impressions: 0, clicks: 0 });
+    const spend7 = last7.reduce((a, d) => a + d.spend, 0), metaChats = last7.reduce((a, d) => a + d.inbox, 0);
+    const odd = last7.some(d => (d.spend > 0 && d.impressions === 0) || d.clicks > d.impressions || d.inbox > d.clicks * 5 + 50);
+    if (odd) {
+      items.push({
+        id: `dq-odd-${pageId}-${day}`, level: "today", area: "data", who: "tech", due: "ภายในวันนี้",
+        pageId, pageName: pageName(pageId), title: "ตัวเลขแอดของเพจนี้ผิดปกติ",
+        evidence: "มีวันที่ใช้เงินแต่ไม่มีคนเห็น หรือคลิกมากกว่าคนเห็น หรือแชทมากกว่าคลิกเกินจริง",
+        todo: ["เทียบกับ Ads Manager วันเดียวกัน", "ถ้าไม่ตรงให้ sync แอดช่วงนั้นใหม่"],
+      });
+    }
+    if (spend7 >= RULES.noSpendMinAvg * 3 && !synced.has(pageId)) {
+      noChat.push({ pageId, spend7 });
+    } else if (synced.has(pageId) && metaChats >= 50) {
+      const pancake = chatsOf.get(pageId) ?? 0;
+      if (pancake < metaChats * 0.5) {
+        items.push({
+          id: `dq-gap-${pageId}-${day}`, level: "today", area: "data", who: "tech", due: "ภายในวันนี้",
+          pageId, pageName: pageName(pageId), title: "แชทใน Pancake น้อยกว่าที่ Meta นับมาก",
+          evidence: `7 วัน Meta นับ ${metaChats} แชท แต่ดึงจาก Pancake ได้ ${pancake} แชท`,
+          todo: ["เช็กว่าการดึงแชทของเพจนี้ค้างหรือ token หมดอายุ", "เช็กว่าเพจเชื่อมกับ Pancake ครบทุกช่องทาง"],
+        });
+      }
+    }
+  }
+
+  if (noChat.length) {
+    noChat.sort((a, b) => b.spend7 - a.spend7);
+    items.push({
+      id: `dq-nochat-${day}`, level: "today", area: "data", who: "tech", due: "ภายในสัปดาห์นี้",
+      pageId: "", pageName: `${noChat.length} เพจ`, title: "แอดวิ่งอยู่แต่ยังไม่ได้ดึงแชทจาก Pancake",
+      evidence: `ดูอัตราปิดและจับคู่คิวของเพจเหล่านี้ไม่ได้ เรียงจากใช้เงินมากสุด: ${noChat.slice(0, 8).map(p => `${pageName(p.pageId)} (${baht(p.spend7)}/7 วัน)`).join(", ")}${noChat.length > 8 ? " …" : ""}`,
+      todo: ["ขอ token ของเพจเหล่านี้ใน Pancake แล้วเพิ่มเข้าระบบ เริ่มจากเพจที่ใช้เงินมาก"],
+    });
+  }
+
   const adsDone = lastAdsRun?.completedAt ?? null;
   if (!adsDone || now.getTime() - adsDone.getTime() > RULES.adsSyncStaleHours * 3600_000) {
     items.push({
