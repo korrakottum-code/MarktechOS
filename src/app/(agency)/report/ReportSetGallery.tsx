@@ -87,7 +87,7 @@ export default function ReportSetGallery({ canManage }: { canManage: boolean }) 
   function openSet(pageIds: string[]) {
     const params = new URLSearchParams();
     params.set("pages", pageIds.join(","));
-    router.push(`/?${params.toString()}`);
+    router.push(`/report?${params.toString()}`);
   }
 
   function viewAll() {

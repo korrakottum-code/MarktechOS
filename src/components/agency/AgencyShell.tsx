@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { BarChart3, ClipboardList, Gauge, GitCompareArrows, Link2, ListChecks, LogOut, Menu, Route, Settings, X } from "lucide-react";
 import { useAuthSession } from "@/lib/use-auth-session";
+import { ExcludedPagesProvider } from "@/lib/use-excluded-pages";
 import { getSupabaseBrowserClient } from "@/lib/supabase/browser";
 
 const NAV = [
@@ -26,13 +27,13 @@ const NAV = [
   {
     group: "รายงานแอด",
     items: [
-      { href: "/?classic=1", label: "รายงานแอดรายเพจ", icon: BarChart3 },
+      { href: "/report", label: "รายงานแอด", icon: BarChart3, clientToo: true },
       { href: "/compare", label: "เทียบเพจ", icon: GitCompareArrows },
       { href: "/admin", label: "ผู้ใช้และสิทธิ์", icon: Settings, adminOnly: true },
     ],
   },
-] as { group: string; items: { href: string; label: string; icon: typeof Gauge; adminOnly?: boolean }[] }[];
-const TITLES: Record<string, string> = { "/accounts": "ภาพรวมบัญชี", "/tasks": "งานที่มอบหมาย", "/actions": "งานวันนี้", "/journey": "เส้นทางลูกค้า", "/queue-match": "จับคู่คิวกับแชท" };
+] as { group: string; items: { href: string; label: string; icon: typeof Gauge; adminOnly?: boolean; clientToo?: boolean }[] }[];
+const TITLES: Record<string, string> = { "/report": "รายงานแอด", "/compare": "เทียบเพจ", "/admin": "ผู้ใช้และสิทธิ์", "/accounts": "ภาพรวมบัญชี", "/tasks": "งานที่มอบหมาย", "/actions": "งานวันนี้", "/journey": "เส้นทางลูกค้า", "/queue-match": "จับคู่คิวกับแชท" };
 const ROLE_TH: Record<string, string> = { ceo: "ผู้บริหาร", admin: "แอดมินระบบ", finance: "บัญชี", am: "ผู้ดูแลลูกค้า", content: "คอนเทนต์", ads: "คนยิงแอด", client: "ลูกค้า" };
 
 const TH_DAYS = ["อา.", "จ.", "อ.", "พ.", "พฤ.", "ศ.", "ส."];
@@ -44,7 +45,7 @@ function bangkokToday() {
 
 function Logo() {
   return (
-    <Link href="/accounts" className="flex items-center gap-3 px-2">
+    <Link href="/" className="flex items-center gap-3 px-2">
       <span className="grid h-9 w-9 place-items-center rounded-[10px] bg-os-lime text-[15px] font-extrabold text-os-bg">M</span>
       <span className="leading-tight">
         <span className="block text-[15px] font-bold tracking-tight text-os-text">Marktech</span>
@@ -58,14 +59,18 @@ function Nav({ onNavigate }: { onNavigate?: () => void }) {
   const pathname = usePathname();
   const { user } = useAuthSession();
   const isAdmin = user?.role === "admin" || user?.role === "ceo";
+  const isClient = user?.role === "client";
+  const groups = NAV
+    .map(g => ({ ...g, items: g.items.filter(it => (!it.adminOnly || isAdmin) && (!isClient || it.clientToo)) }))
+    .filter(g => g.items.length > 0);
   return (
     <nav className="mt-8 space-y-7">
-      {NAV.map(g => (
+      {groups.map(g => (
         <div key={g.group}>
           <p className="px-3 text-[11px] font-semibold uppercase tracking-[0.12em] text-os-faint">{g.group}</p>
           <ul className="mt-2 space-y-0.5">
-            {g.items.filter(it => !it.adminOnly || isAdmin).map(it => {
-              const active = pathname === it.href;
+            {g.items.map(it => {
+              const active = pathname === it.href || (it.href === "/report" && pathname.startsWith("/page/"));
               const Icon = it.icon;
               return (
                 <li key={it.href}>
@@ -150,13 +155,13 @@ export default function AgencyShell({ children }: { children: React.ReactNode })
           <div className="flex items-center gap-2 text-[14px]">
             <span className="text-os-faint">Agency OS</span>
             <span className="text-os-faint">/</span>
-            <span className="font-semibold text-os-text">{TITLES[pathname] ?? ""}</span>
+            <span className="font-semibold text-os-text">{TITLES[pathname] ?? (pathname.startsWith("/page/") ? "รายงานรายเพจ" : "")}</span>
           </div>
           <div className="ml-auto flex items-center gap-3">
             <span suppressHydrationWarning className="hidden rounded-xl bg-os-card px-3 py-2 text-[13px] font-medium text-os-muted ring-1 ring-white/[0.05] sm:block">{today}</span>
           </div>
         </header>
-        <main className="flex-1 px-4 py-6 sm:px-8 sm:py-8">{children}</main>
+        <main className="flex-1 px-4 py-6 sm:px-8 sm:py-8"><ExcludedPagesProvider>{children}</ExcludedPagesProvider></main>
       </div>
     </div>
   );

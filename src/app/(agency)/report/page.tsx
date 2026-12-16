@@ -14,6 +14,7 @@ import { useAuthSession } from "@/lib/use-auth-session";
 import { isClientRole } from "@/lib/auth/permissions";
 import { useExcludedPages } from "@/lib/use-excluded-pages";
 import ReportSetGallery from "./ReportSetGallery";
+import PagePicker from "@/components/agency/PagePicker";
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 function toISO(d: Date) { 
@@ -313,7 +314,7 @@ function FacebookAdsDashboard() {
     const params = new URLSearchParams(searchParams.toString());
     params.set("since", nextSince);
     params.set("until", nextUntil);
-    window.history.pushState(null, "", `/?${params.toString()}`);
+    window.history.pushState(null, "", `/report?${params.toString()}`);
   }, [searchParams, since, until]);
   // Fallback for keyboard-only edits that never blur the field (e.g. typing
   // straight through) — blur is the primary trigger since a calendar-picker
@@ -875,7 +876,7 @@ function FacebookAdsDashboard() {
 
   // ── Render ───────────────────────────────────────────────────────────────────
   return (
-    <div className="relative z-0 space-y-6 pt-4 sm:pt-6 max-w-7xl mx-auto pb-12">
+    <div className="relative z-0 space-y-6 max-w-[1400px] mx-auto pb-12">
       {/* ── Header & Date Filters ── */}
       <div className="relative z-[9999] flex flex-col lg:flex-row lg:items-end justify-between gap-4 animate-fade-in">
         <div className="space-y-1">
@@ -892,10 +893,13 @@ function FacebookAdsDashboard() {
               {syncing ? '🔄 Syncing...' : `⏱ ${timeAgo(meta?.lastSyncedAt ?? null)}`}
             </span>
           </div>
-          <h1 className="text-3xl font-bold text-foreground tracking-tight flex items-center gap-2">
-            Facebook Ads Dashboard
+          <h1 className="text-[28px] font-bold text-foreground tracking-tight flex items-center gap-2">
+            รายงานแอด
           </h1>
-          <p className="text-foreground-muted text-sm">{pages.length} เพจ · {raw.length} campaigns</p>
+          <div className="flex flex-wrap items-center gap-3 pt-1">
+            <PagePicker />
+            <p className="text-foreground-muted text-sm">{pages.length} เพจ · {raw.length} แคมเปญ</p>
+          </div>
         </div>
 
         {/* Filters Group (Floating Island style) */}
@@ -961,7 +965,7 @@ function FacebookAdsDashboard() {
                 const params = new URLSearchParams(searchParams.toString());
                 params.set("since", p.s);
                 params.set("until", p.u);
-                window.history.pushState(null, "", `/?${params.toString()}`);
+                window.history.pushState(null, "", `/report?${params.toString()}`);
               }}
                 className={`px-3 py-1.5 rounded-xl text-[11px] font-bold whitespace-nowrap transition-all shrink-0 ${
                   since === p.s && until === p.u

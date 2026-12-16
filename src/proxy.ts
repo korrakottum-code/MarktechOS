@@ -2,9 +2,6 @@ import { createServerClient } from "@supabase/ssr";
 import { type NextRequest, NextResponse } from "next/server";
 import { getRoleFromSupabaseUser } from "@/lib/auth/user-role";
 
-const CLASSIC_COOKIE = "os_classic";
-const AGENCY_ROOTS = ["/accounts", "/actions", "/tasks", "/journey", "/queue-match"];
-
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
   const isAuthPage = pathname.startsWith("/login") || pathname.startsWith("/auth/callback");
@@ -81,22 +78,10 @@ export async function proxy(request: NextRequest) {
       return NextResponse.redirect(new URL("/", request.url));
     }
 
-    // Agency OS: the team lands on the new accounts overview. Clients keep
-    // the ad report at "/". "Open the old report" (/?classic=1) remembers the
-    // choice for this browser session so the old report's own links keep
-    // working; opening any Agency OS page brings the new home back.
-    if (user && getRoleFromSupabaseUser(user) !== "client") {
-      if (pathname === "/" && request.nextUrl.searchParams.has("classic")) {
-        response.cookies.set(CLASSIC_COOKIE, "1", { path: "/", sameSite: "lax" });
-      } else if (
-        pathname === "/" &&
-        request.nextUrl.search === "" &&
-        request.cookies.get(CLASSIC_COOKIE)?.value !== "1"
-      ) {
-        return NextResponse.redirect(new URL("/accounts", request.url));
-      } else if (AGENCY_ROOTS.some((root) => pathname === root || pathname.startsWith(`${root}/`))) {
-        if (request.cookies.get(CLASSIC_COOKIE)) response.cookies.delete(CLASSIC_COOKIE);
-      }
+    // Agency OS: the team lands on the accounts overview; everyone else
+    // (clients, old links with a query) goes on to the ad report via app/page.tsx.
+    if (user && pathname === "/" && request.nextUrl.search === "" && getRoleFromSupabaseUser(user) !== "client") {
+      return NextResponse.redirect(new URL("/accounts", request.url));
     }
   } catch (error) {
     console.error("🛡️ Auth Proxy Error:", error);

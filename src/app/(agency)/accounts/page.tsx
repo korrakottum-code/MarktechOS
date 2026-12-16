@@ -168,7 +168,10 @@ function AccountCard({ a, days, canEdit, known, onOwner }: { a: Account; days: s
       </div>
       <div className="mt-2 flex items-center justify-between text-[12px] text-os-faint">
         <span>Lead 28 วัน {fmt(a.leads28)}{a.leads28 > 0 && ` · ต่อ Lead ${baht(a.spend28 / a.leads28)}`}</span>
-        <Link href={`/journey?pages=${a.pageId}`} className="inline-flex items-center gap-1 text-os-lime hover:underline">เส้นทางลูกค้า <ArrowUpRight size={12} /></Link>
+        <span className="flex items-center gap-3">
+          <Link href={`/page/${a.pageId}`} className="inline-flex items-center gap-1 text-os-lime hover:underline">รายงานแอด <ArrowUpRight size={12} /></Link>
+          <Link href={`/journey?pages=${a.pageId}`} className="inline-flex items-center gap-1 text-os-lime hover:underline">เส้นทางลูกค้า <ArrowUpRight size={12} /></Link>
+        </span>
       </div>
     </div>
   );

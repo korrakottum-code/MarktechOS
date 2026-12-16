@@ -74,7 +74,7 @@ function AdminContent() {
     try {
       const res = await fetch("/api/admin/users");
       if (res.status === 403) {
-        router.replace("/");
+        router.replace("/report");
         return;
       }
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -91,7 +91,7 @@ function AdminContent() {
   useEffect(() => {
     if (!authLoading) {
       if (!authUser || !canAccessPath("/admin", authUser.role)) {
-        router.replace("/");
+        router.replace("/report");
         return;
       }
       loadUsers();
