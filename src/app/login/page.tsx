@@ -137,7 +137,7 @@ export default function LoginPage() {
     <div className="min-h-screen w-full bg-navy-950 flex items-center justify-center relative overflow-hidden font-sans">
       {/* Background Orbs */}
       <div className="absolute top-[-10%] left-[-10%] w-[40%] h-[40%] bg-gold-500/10 rounded-full blur-[120px] animate-pulse" />
-      <div className="absolute bottom-[-10%] right-[-10%] w-[40%] h-[40%] bg-blue-500/10 rounded-full blur-[120px] animate-pulse delay-700" />
+      <div className="absolute bottom-[-10%] right-[-10%] w-[40%] h-[40%] bg-violet-500/10 rounded-full blur-[120px] animate-pulse delay-700" />
       
       <Suspense fallback={<div className="text-gold-400 animate-pulse">กำลังโหลดระบบรักษาความปลอดภัย...</div>}>
         <LoginContent />

@@ -799,7 +799,7 @@ function FacebookAdsDashboard() {
       const captureView = async () => {
         await new Promise(r => setTimeout(r, 1500));
         const canvas = await html2canvas(container, {
-          backgroundColor: '#060b13',
+          backgroundColor: '#0a0a0c',
           scale: 2,
           useCORS: true,
           allowTaint: true,
@@ -937,7 +937,7 @@ function FacebookAdsDashboard() {
               )}
               <button
                 onClick={handleExportPDFs} disabled={isExporting}
-                className="flex items-center gap-2 px-3 py-1.5 bg-blue-600 text-white rounded-xl text-xs font-bold hover:bg-blue-500 transition-all shadow-lg shadow-blue-500/20 disabled:opacity-60">
+                className="flex items-center gap-2 px-3 py-1.5 bg-os-violet text-os-bg rounded-xl text-xs font-bold hover:brightness-110 transition-all shadow-lg shadow-violet-500/20 disabled:opacity-60">
                 <Download size={12} />
               </button>
             </div>
@@ -985,7 +985,7 @@ function FacebookAdsDashboard() {
 
             <button
               onClick={handleExportPDFs} disabled={isExporting}
-              className={`flex items-center gap-2 px-4 py-1.5 bg-blue-600 text-white rounded-xl text-sm font-bold hover:bg-blue-500 transition-all shadow-lg shadow-blue-500/20 disabled:opacity-60 ${!isClient ? 'ml-2' : ''}`}>
+              className={`flex items-center gap-2 px-4 py-1.5 bg-os-violet text-os-bg rounded-xl text-sm font-bold hover:brightness-110 transition-all shadow-lg shadow-violet-500/20 disabled:opacity-60 ${!isClient ? 'ml-2' : ''}`}>
               <Download size={14} />
               {isExporting ? "Exporting..." : "Export PDF"}
             </button>
@@ -993,7 +993,7 @@ function FacebookAdsDashboard() {
         </div>
       </div>
 
-      <div id="export-container" className="w-full p-4 bg-[#0b111a] rounded-[2rem]">
+      <div id="export-container" className="w-full p-4 bg-[#0f0f12] rounded-[2rem]">
       {syncMsg && (
         <div className={`mb-6 px-4 py-3 rounded-2xl text-sm font-medium shadow-lg animate-fade-in ${
           syncMsg.startsWith("⚠️") || syncMsg.startsWith("❌") || syncMsg.startsWith("⏱")
