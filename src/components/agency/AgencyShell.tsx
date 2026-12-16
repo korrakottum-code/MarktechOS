@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { BarChart3, ClipboardList, Gauge, GitCompareArrows, Link2, ListChecks, LogOut, Menu, Route, Settings, X, Moon } from "lucide-react";
+import { BarChart3, ClipboardList, Gauge, Link2, ListChecks, LogOut, Menu, Route, Settings, X, Moon } from "lucide-react";
 import { useAuthSession } from "@/lib/use-auth-session";
 import { ExcludedPagesProvider } from "@/lib/use-excluded-pages";
 import { getSupabaseBrowserClient } from "@/lib/supabase/browser";
@@ -26,10 +26,14 @@ const NAV = [
     ],
   },
   {
-    group: "รายงานแอด",
+    group: "รายงาน",
     items: [
       { href: "/report", label: "รายงานแอด", icon: BarChart3, clientToo: true },
-      { href: "/compare", label: "เทียบเพจ", icon: GitCompareArrows },
+    ],
+  },
+  {
+    group: "ตั้งค่า",
+    items: [
       { href: "/admin", label: "ผู้ใช้และสิทธิ์", icon: Settings, adminOnly: true },
     ],
   },
@@ -65,10 +69,10 @@ function Nav({ onNavigate }: { onNavigate?: () => void }) {
     .map(g => ({ ...g, items: g.items.filter(it => (!it.adminOnly || isAdmin) && (!isClient || it.clientToo)) }))
     .filter(g => g.items.length > 0);
   return (
-    <nav className="mt-8 space-y-7">
+    <nav className="mt-8 space-y-6">
       {groups.map(g => (
         <div key={g.group}>
-          <p className="px-3 text-[11px] font-semibold uppercase tracking-[0.12em] text-os-faint">{g.group}</p>
+          <p className="px-3 text-[12px] font-medium text-os-faint">{g.group}</p>
           <ul className="mt-2 space-y-0.5">
             {g.items.map(it => {
               const active = pathname === it.href || (it.href === "/report" && pathname.startsWith("/page/"));

@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { useAuthSession } from "@/lib/use-auth-session";
 import { isClientRole } from "@/lib/auth/permissions";
+import ReportSummary from "./ReportSummary";
 import { useExcludedPages } from "@/lib/use-excluded-pages";
 import ReportSetGallery from "./ReportSetGallery";
 import PagePicker from "@/components/agency/PagePicker";
@@ -21,6 +22,7 @@ function toISO(d: Date) {
   const pad = (n: number) => n.toString().padStart(2, '0');
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
+function daysAgo(n: number) { return toISO(new Date(Date.now() - n * 864e5)); }
 function firstOfMonth() {
   const d = new Date();
   return new Date(d.getFullYear(), d.getMonth(), 1);
@@ -288,9 +290,8 @@ function FacebookAdsDashboardGate() {
 function FacebookAdsDashboard() {
   const searchParams = useSearchParams();
   // Date range state — default to yesterday, restore from URL if navigating back
-  const today = toISO(new Date());
-  const [since, setSince] = useState(() => searchParams.get("since") || today);
-  const [until, setUntil] = useState(() => searchParams.get("until") || today);
+  const [since, setSince] = useState(() => searchParams.get("since") || daysAgo(7));
+  const [until, setUntil] = useState(() => searchParams.get("until") || daysAgo(1));
   // The active report set (comma-separated pageIds) — narrows the /api/ads-data
   // query itself, not just what's rendered, once a set/all is picked.
   const urlPages = searchParams.get("pages") ?? "";
@@ -334,6 +335,7 @@ function FacebookAdsDashboard() {
   // ── Exclude filter: remove hidden pages from all data sources ─────────────
   const { excludedPages } = useExcludedPages();
 
+  const dayOld = !!meta?.lastSyncedAt && Date.now() - new Date(meta.lastSyncedAt).getTime() > 26 * 3600_000;
   const raw = useMemo(() => {
     if (excludedPages.size === 0) return _rawAll;
     return _rawAll.filter(m => !excludedPages.has(m.pageId));
@@ -454,7 +456,7 @@ function FacebookAdsDashboard() {
 
   const [expandedServices, setExpandedServices] = useState<Set<string>>(new Set());
   const [lightbox, setLightbox] = useState<{ url: string; name: string; spend: number; inbox: number; cpi: number; mediaType?: string; pageNames?: string[] } | null>(null);
-  const [view, setView] = useState<'overview' | 'pages' | 'campaign' | 'service' | 'content'>('overview');
+  const [view, setView] = useState<'overview' | 'infographic' | 'pages' | 'campaign' | 'service' | 'content'>('overview');
   const [creativeTab, setCreativeTab] = useState<'inbox'|'leads'>('inbox');
   const [svcSort, setSvcSort] = useState<{ key: keyof GlobalAdItem; dir: 'asc' | 'desc' }>({ key: 'inbox', dir: 'desc' });
   const [isExporting, setIsExporting] = useState(false);
@@ -822,8 +824,8 @@ function FacebookAdsDashboard() {
         return { imgData, pageW, pageH };
       };
 
-      // Page 1: Overview
-      setView('overview');
+      // Page 1: the client-facing infographic
+      setView('infographic');
       const p1 = await captureView();
       
       const finalPdf = new jsPDF({
@@ -883,7 +885,7 @@ function FacebookAdsDashboard() {
           <div className="flex items-center gap-2 mb-2">
             <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-os-lime/10 border border-os-lime/20">
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-              <span className="text-[10px] font-bold text-os-lime uppercase tracking-widest">{kpis.active} Active campaigns</span>
+              <span className="text-[10px] font-bold text-os-lime ">แคมเปญที่วิ่งอยู่ {kpis.active}</span>
             </div>
             <span className={`text-[10px] px-2.5 py-1 rounded-full border font-medium ${
               isStale
@@ -952,11 +954,11 @@ function FacebookAdsDashboard() {
           {/* Scrollable preset dates */}
           <div className="flex gap-1 overflow-x-auto scrollbar-hide shrink-0 pb-1 sm:pb-0 px-1 sm:px-0 max-w-[85vw] sm:max-w-none">
             {[
-              { label: "วันนี้",     s: toISO(new Date()), u: toISO(new Date()) },
-              { label: "เมื่อวาน",   s: toISO(new Date(Date.now() - 864e5)), u: toISO(new Date(Date.now() - 864e5)) },
-              { label: "7 วัน",      s: toISO(new Date(Date.now() - 6*864e5)), u: toISO(new Date()) },
-              { label: "14 วัน",     s: toISO(new Date(Date.now() - 13*864e5)), u: toISO(new Date()) },
-              { label: "เดือนนี้",   s: toISO(firstOfMonth()), u: toISO(new Date()) },
+              { label: "เมื่อวาน",   s: daysAgo(1), u: daysAgo(1) },
+              { label: "7 วัน",      s: daysAgo(7), u: daysAgo(1) },
+              { label: "14 วัน",     s: daysAgo(14), u: daysAgo(1) },
+              { label: "30 วัน",     s: daysAgo(30), u: daysAgo(1) },
+              { label: "เดือนนี้",   s: toISO(firstOfMonth()), u: new Date().getDate() === 1 ? toISO(new Date()) : daysAgo(1) },
               { label: "เดือนที่แล้ว", s: (() => { const d = new Date(); return toISO(new Date(d.getFullYear(), d.getMonth()-1, 1)); })(), u: (() => { const d = new Date(); return toISO(new Date(d.getFullYear(), d.getMonth(), 0)); })() },
             ].map(p => (
               <button key={p.label} disabled={syncing} onClick={() => {
@@ -1009,11 +1011,11 @@ function FacebookAdsDashboard() {
       )}
 
       {/* Stale data banner — hidden for client users */}
-      {isStale && !syncing && !syncMsg && !isClient && (
+      {dayOld && !syncing && !syncMsg && !isClient && (
         <div className="mb-6 flex items-center gap-3 px-4 py-3 rounded-2xl bg-amber-500/10 border border-amber-500/20 animate-fade-in">
           <AlertCircle size={16} className="text-amber-400 shrink-0" />
           <p className="text-sm text-amber-400 flex-1 font-medium">
-            ข้อมูลเก่ากว่า 1 ชม. ({timeAgo(meta?.lastSyncedAt ?? null)}) — กด Sync เพื่ออัปเดตชุดนี้จาก Meta ({scopedAccountIds.length} บัญชี)
+            ข้อมูลไม่ได้อัปเดตมา {timeAgo(meta?.lastSyncedAt ?? null)} — กด Sync เพื่ออัปเดตชุดนี้จาก Meta ({scopedAccountIds.length} บัญชี)
           </p>
           <button onClick={handleSync}
             className="shrink-0 flex items-center gap-1.5 px-3 py-1.5 bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/30 rounded-xl text-xs font-bold text-amber-300 transition-colors">
@@ -1023,7 +1025,8 @@ function FacebookAdsDashboard() {
         </div>
       )}
 
-      {/* ── KPI hero (same look as ภาพรวมบัญชี) ── */}
+      {/* ── KPI hero (detail views only; the summary has its own) ── */}
+      {view !== 'overview' && view !== 'infographic' && (
       <div className="relative mb-6 overflow-hidden rounded-[20px] bg-gradient-to-br from-os-card via-os-card to-os-panel p-5 ring-1 ring-white/[0.06] sm:p-6">
         <div className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full bg-os-lime/10 blur-3xl" />
         <div className="pointer-events-none absolute -bottom-28 left-1/3 h-64 w-64 rounded-full bg-os-violet/10 blur-3xl" />
@@ -1050,8 +1053,13 @@ function FacebookAdsDashboard() {
           })}
         </div>
       </div>
+      )}
 
-      {/* ── Main Content Area (Tabs + Tables) ── */}
+      {/* ── Main Content Area ── */}
+      {view === 'overview' ? (
+        <ReportSummary current={selectedPages.size ? raw.filter(m => selectedPages.has(m.pageId)) : raw} creatives={_globalAdByContent} since={since} until={until}
+          pagesParam={urlPages} excluded={excludedPages} onOpenDetail={() => setView('pages')} />
+      ) : (
       <div className="bg-os-card backdrop-blur-xl ring-1 ring-white/[0.06] rounded-[20px] overflow-hidden animate-fade-in shrink-0" style={{ animationDelay: '300ms' }}>
         
         {/* Header Control Bar */}
@@ -1060,11 +1068,12 @@ function FacebookAdsDashboard() {
           {/* Segmented Control Tabs */}
           <div className="flex p-1 bg-white/[0.02] rounded-2xl ring-1 ring-white/[0.06] overflow-x-auto scrollbar-hide w-full sm:w-auto">
             {([
-              ['overview', 'ภาพรวม'],
-              ['pages',   `รายเพจ (${pages.length})`],
-              ['campaign', `Campaign (${campaigns.length})`],
-              ['service', `Service (${serviceNames.length})`],
-              ['content', `Content (${globalAdByContent.length})`],
+              ['overview', '← กลับหน้าสรุป'],
+              ['pages',   `แต่ละเพจ (${pages.length})`],
+              ['campaign', `แคมเปญ (${campaigns.length})`],
+              ['service', `บริการ (${serviceNames.length})`],
+              ['content', `แอดทั้งหมด (${globalAdByContent.length})`],
+              ['infographic', 'หน้าสรุปส่งลูกค้า'],
             ] as [typeof view, string][]).map(([key, label]) => (
               <button key={key} onClick={() => setView(key)}
                 className={`px-4 py-3 sm:py-2 rounded-xl text-[13px] sm:text-xs font-bold transition-all whitespace-nowrap ${
@@ -1087,7 +1096,7 @@ function FacebookAdsDashboard() {
         </div>
 
         {/* Sub-filters (Service pills) */}
-        {serviceNames.length > 0 && (
+        {serviceNames.length > 0 && (view === 'service' || view === 'pages') && (
           <div className="px-5 py-3 border-b border-white/[0.06] bg-os-card flex items-center gap-2 overflow-x-auto scrollbar-hide">
             <Filter size={14} className="text-os-text shrink-0 mr-1" />
             <button onClick={() => setServiceFilter(null)}
@@ -1119,8 +1128,8 @@ function FacebookAdsDashboard() {
           </div>
         )}
 
-      {/* ── Infographic Overview Dashboard (Compact Layout) ── */}
-      {view === 'overview' && (
+      {/* ── Infographic for clients / PDF (Compact Layout) ── */}
+      {view === 'infographic' && (
         <div className="space-y-4">
           
           {/* Row 1: Header & KPIs */}
@@ -1938,6 +1947,7 @@ function FacebookAdsDashboard() {
       )}
 
       </div>
+      )}
       </div>{/* End Main Content Area */}
 
       {/* ── Lightbox Modal ── */}
