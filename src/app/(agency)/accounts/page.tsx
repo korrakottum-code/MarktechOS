@@ -2,12 +2,12 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowDownRight, ArrowUpRight, Gauge, Info, Loader2, Search } from "lucide-react";
+import { ArrowDownRight, ArrowUpRight, Check, Gauge, Info, Loader2, Pencil, Search, UserRound, X } from "lucide-react";
 
 // ── Types (mirror /api/accounts) ─────────────────────────────────────────────
 type Status = "red" | "yellow" | "green" | "off";
 interface Account {
-  pageId: string; pageName: string;
+  pageId: string; pageName: string; owner: string;
   status: Status; flags: [boolean, boolean, boolean]; isNew: boolean;
   ySpend: number; yInbox: number; yCpi: number | null;
   inbox28: number; inboxPrev: number; inboxPct: number | null;
@@ -16,7 +16,7 @@ interface Account {
   cpiPrev: number | null; cpiLast: number | null; cpiPct: number | null;
   daily: { inbox: number; spend: number }[];
 }
-interface AccountsData { end: string; start: string; days: string[]; accounts: Account[] }
+interface AccountsData { end: string; start: string; days: string[]; accounts: Account[]; canEditOwners: boolean }
 
 const fmt = (n: number, d = 0) => n.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
 const baht = (n: number | null, d = 0) => (n == null ? "–" : `฿${fmt(n, d)}`);
@@ -81,7 +81,45 @@ function Trend({ a, days }: { a: Account; days: string[] }) {
   );
 }
 
-function AccountCard({ a, days }: { a: Account; days: string[] }) {
+
+// ── Owner chip (admins can edit) ─────────────────────────────────────────────
+function OwnerChip({ a, canEdit, known, onSaved }: { a: Account; canEdit: boolean; known: string[]; onSaved: (owner: string) => void }) {
+  const [editing, setEditing] = useState(false);
+  const [val, setVal] = useState(a.owner);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const save = async () => {
+    setBusy(true); setErr("");
+    try {
+      const r = await fetch("/api/page-owners", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ pageId: a.pageId, owner: val }) });
+      const j = await r.json();
+      if (!r.ok) throw new Error(j.error || `HTTP ${r.status}`);
+      onSaved(j.owner); setEditing(false);
+    } catch (e) { setErr(e instanceof Error ? e.message : String(e)); } finally { setBusy(false); }
+  };
+  if (editing) {
+    return (
+      <span className="inline-flex items-center gap-1">
+        <input autoFocus value={val} onChange={e => setVal(e.target.value)} list={`owners-${a.pageId}`} placeholder="ชื่อผู้ดูแล (เว้นว่าง = ไม่มี)"
+          onKeyDown={e => { if (e.key === "Enter") save(); if (e.key === "Escape") setEditing(false); }}
+          className="w-[170px] rounded-lg bg-os-bg px-2 py-0.5 text-[12px] text-os-text outline-none ring-1 ring-os-lime/40" />
+        <datalist id={`owners-${a.pageId}`}>{known.map(k => <option key={k} value={k} />)}</datalist>
+        <button onClick={save} disabled={busy} className="rounded-md p-1 text-os-lime hover:bg-white/[0.06]">{busy ? <Loader2 size={13} className="animate-spin" /> : <Check size={13} />}</button>
+        <button onClick={() => { setEditing(false); setVal(a.owner); }} className="rounded-md p-1 text-os-faint hover:bg-white/[0.06]"><X size={13} /></button>
+        {err && <span className="text-[11px] text-rose-300">{err}</span>}
+      </span>
+    );
+  }
+  return (
+    <button disabled={!canEdit} onClick={() => setEditing(true)}
+      className={`group inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[12px] ${a.owner ? "bg-os-violet/15 text-os-violet" : "bg-white/[0.04] text-os-faint"} ${canEdit ? "hover:ring-1 hover:ring-os-violet/40" : "cursor-default"}`}>
+      <UserRound size={11} />{a.owner || "ยังไม่มีผู้ดูแล"}
+      {canEdit && <Pencil size={10} className="opacity-0 transition group-hover:opacity-100" />}
+    </button>
+  );
+}
+
+function AccountCard({ a, days, canEdit, known, onOwner }: { a: Account; days: string[]; canEdit: boolean; known: string[]; onOwner: (owner: string) => void }) {
   const st = STATUS[a.status];
   return (
     <div className="flex flex-col rounded-[20px] bg-os-card p-5 ring-1 ring-white/[0.06] transition hover:ring-white/[0.12]">
@@ -89,9 +127,10 @@ function AccountCard({ a, days }: { a: Account; days: string[] }) {
         <span className={`mt-2 h-2.5 w-2.5 shrink-0 rounded-full ${st.dot} ${a.status === "red" ? "shadow-[0_0_0_4px_rgba(251,113,133,0.15)]" : ""}`} />
         <div className="min-w-0 flex-1">
           <p className="truncate text-[15px] font-semibold text-os-text" title={a.pageName}>{a.pageName}</p>
-          <p className="text-[12px] text-os-faint">
-            {a.isNew ? "เพจใหม่ ยังไม่มีข้อมูล 28 วันก่อน" : `${fmt(a.inboxPrev)} → ${fmt(a.inbox28)} แชท ใน 28 วัน`}
-          </p>
+          <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[12px] text-os-faint">
+            <OwnerChip key={a.owner} a={a} canEdit={canEdit} known={known} onSaved={onOwner} />
+            <span>{a.isNew ? "เพจใหม่ ยังไม่มีข้อมูล 28 วันก่อน" : `${fmt(a.inboxPrev)} → ${fmt(a.inbox28)} แชท ใน 28 วัน`}</span>
+          </div>
         </div>
         {a.inboxPct != null ? (
           <span className={`flex items-center gap-0.5 text-[18px] font-bold ${a.inboxPct >= 0 ? "text-emerald-300" : "text-rose-300"}`}>
@@ -140,6 +179,8 @@ export default function AccountsPage() {
   const [status, setStatus] = useState<Status | "all">("all");
   const [group, setGroup] = useState<"all" | "nv" | "other">("all");
   const [q, setQ] = useState("");
+  const [person, setPerson] = useState<string>("all");
+  const [ownerEdits, setOwnerEdits] = useState<Record<string, string>>({});
 
   useEffect(() => {
     const ctrl = new AbortController();
@@ -151,8 +192,11 @@ export default function AccountsPage() {
   }, []);
 
   const data = result?.data ?? null;
-  const all = useMemo(() => data?.accounts ?? [], [data]);
-  const inGroup = useMemo(() => all.filter(a => group === "all" || (group === "nv") === isNv(a.pageName)), [all, group]);
+  const all = useMemo(() => (data?.accounts ?? []).map(a => (a.pageId in ownerEdits ? { ...a, owner: ownerEdits[a.pageId] } : a)), [data, ownerEdits]);
+  const people = useMemo(() => [...new Set(all.map(a => a.owner).filter(Boolean))].sort(), [all]);
+  const inGroup = useMemo(() => all.filter(a =>
+    (group === "all" || (group === "nv") === isNv(a.pageName)) &&
+    (person === "all" || (person === "" ? !a.owner : a.owner === person))), [all, group, person]);
   const shown = useMemo(() => {
     const s = q.trim().toLowerCase();
     return inGroup.filter(a => (status === "all" || a.status === status) && (!s || a.pageName.toLowerCase().includes(s)));
@@ -224,6 +268,14 @@ export default function AccountsPage() {
             <button key={k} onClick={() => setGroup(k)} className={seg(group === k)}>{l}</button>
           ))}
         </div>
+        {people.length > 0 && (
+          <select value={person} onChange={e => setPerson(e.target.value)}
+            className="w-fit rounded-xl bg-os-card px-3 py-2.5 text-[13px] text-os-text outline-none ring-1 ring-white/[0.06] focus:ring-os-lime/50">
+            <option value="all">ผู้ดูแล: ทุกคน</option>
+            {people.map(p => <option key={p} value={p}>ผู้ดูแล: {p}</option>)}
+            <option value="">ยังไม่มีผู้ดูแล</option>
+          </select>
+        )}
         <div className="relative lg:ml-auto lg:w-[280px]">
           <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-os-faint" />
           <input value={q} onChange={e => setQ(e.target.value)} placeholder="ค้นหาเพจ"
@@ -236,7 +288,7 @@ export default function AccountsPage() {
 
       {data && (
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 2xl:grid-cols-3">
-          {shown.map(a => <AccountCard key={a.pageId} a={a} days={data.days} />)}
+          {shown.map(a => <AccountCard key={a.pageId} a={a} days={data.days} canEdit={data.canEditOwners} known={people} onOwner={o => setOwnerEdits(m => ({ ...m, [a.pageId]: o }))} />)}
           {shown.length === 0 && <p className="text-sm text-os-muted">ไม่มีเพจที่ตรงกับตัวกรอง</p>}
         </div>
       )}

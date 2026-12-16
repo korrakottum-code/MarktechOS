@@ -24,6 +24,7 @@ export interface ActionItem {
   due: string;          // Thai text, e.g. "ก่อน 12:00 วันนี้"
   pageId: string;
   pageName: string;
+  owner: string;        // team member who looks after the page ("" if unknown)
   title: string;
   evidence: string;     // the numbers behind the rule
   todo: string[];       // concrete steps
@@ -69,7 +70,7 @@ export async function GET() {
   const chat7 = addDays(today, -7);
   const chat35 = addDays(today, -35);
 
-  const [adsRows, chatRows, syncStates, lastAdsRun, names] = await Promise.all([
+  const [adsRows, chatRows, syncStates, lastAdsRun, names, owners] = await Promise.all([
     prisma.$queryRaw<{ pageId: string; pageName: string; s0: number; i0: number; s7: number; i7: number }[]>(Prisma.sql`
       SELECT "pageId", MAX("pageName") AS "pageName",
         COALESCE(SUM(spend) FILTER (WHERE date = ${day}), 0)::float          AS s0,
@@ -95,12 +96,14 @@ export async function GET() {
     prisma.chatSyncState.findMany(allowedPages ? { where: { pageId: { in: allowedPages } } } : undefined),
     prisma.adsSyncRun.findFirst({ where: { status: "completed" }, orderBy: { completedAt: "desc" } }),
     prisma.pageNameCache.findMany(),
+    prisma.pageOwner.findMany(allowedPages ? { where: { pageId: { in: allowedPages } } } : undefined),
   ]);
+  const ownerOf = new Map(owners.map(o => [o.pageId, o.owner]));
 
   const nameOf = new Map(names.map(n => [n.pageId, n.pageName]));
   for (const r of adsRows) if (r.pageName && !nameOf.has(r.pageId)) nameOf.set(r.pageId, r.pageName);
   const pageName = (id: string) => nameOf.get(id) || id;
-  const items: ActionItem[] = [];
+  const items: Omit<ActionItem, "owner">[] = [];
 
   // ── Ads health ──────────────────────────────────────────────────────────────
   const spikes = adsRows.filter(r =>
@@ -209,7 +212,7 @@ export async function GET() {
   const bkk = new Date(now.getTime() + 7 * 3600_000);
   const weekday = bkk.getUTCDay(); // 0 = Sunday
   const dom = bkk.getUTCDate();
-  const routine: Omit<ActionItem, "id" | "level" | "area" | "pageId" | "pageName">[] = [
+  const routine: Omit<ActionItem, "id" | "level" | "area" | "pageId" | "pageName" | "owner">[] = [
     { who: "owner", due: "09:00", title: "ดูงานด่วนและบัญชีเสี่ยงของวันนี้", evidence: "ทุกวัน", todo: ["ดูว่างานสีแดงมีคนรับแล้วทุกงาน", "ตัดสินใจเรื่องที่ทีมรออยู่"] },
     { who: "accountOwner", due: "09:30", title: "เคลียร์งานด่วนของบัญชีที่ดูแล", evidence: "ทุกวัน", todo: ["ทำงานสีแดงให้หมดก่อนเที่ยง", "แจ้งลูกค้าก่อนถ้ามีปัญหาที่เขาจะเห็น"] },
     { who: "chatAdmin", due: "17:00", title: "ตามลูกค้าที่ให้เบอร์แล้วยังไม่ได้คิว", evidence: "ทุกวัน", todo: ["ไล่ตามรายการในหัวข้อแชทด้านบน"] },
@@ -229,7 +232,7 @@ export async function GET() {
       today: items.filter(i => i.level === "today").length,
       routine: items.filter(i => i.level === "routine").length,
     },
-    items,
+    items: items.map((i): ActionItem => ({ ...i, owner: ownerOf.get(i.pageId) ?? "" })),
     rules: RULES,
   });
 }

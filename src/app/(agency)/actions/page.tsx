@@ -13,7 +13,7 @@ type Area = "ads" | "chat" | "data" | "routine";
 type Who = "owner" | "accountOwner" | "ads" | "chatLead" | "chatAdmin" | "tech";
 interface ActionItem {
   id: string; level: Level; area: Area; who: Who; due: string;
-  pageId: string; pageName: string; title: string; evidence: string; todo: string[];
+  pageId: string; pageName: string; owner?: string; title: string; evidence: string; todo: string[];
 }
 interface ActionsData {
   today: string; adsDay: string;
@@ -96,7 +96,7 @@ function TaskRow({ item, done, onToggle }: { item: ActionItem; done: boolean; on
           <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[12px] font-medium ${L.soft} ${L.text}`}>
             <Clock size={11} /> {item.due}
           </span>
-          <span className="rounded-full bg-white/[0.05] px-2.5 py-0.5 text-[12px] text-os-muted">{WHO_LABEL[item.who]}</span>
+          <span className="rounded-full bg-white/[0.05] px-2.5 py-0.5 text-[12px] text-os-muted">{WHO_LABEL[item.who]}{item.owner ? ` · ${item.owner}` : ""}</span>
         </div>
 
         <button onClick={() => setOpen(o => !o)} aria-label="ดูขั้นตอน"
@@ -130,6 +130,7 @@ function TaskRow({ item, done, onToggle }: { item: ActionItem; done: boolean; on
 export default function ActionsPage() {
   const [result, setResult] = useState<{ data: ActionsData | null; error: string | null } | null>(null);
   const [who, setWho] = useState<Who | "all">("all");
+  const [person, setPerson] = useState<string>("all");
   const [done, setDone] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
@@ -159,7 +160,9 @@ export default function ActionsPage() {
   };
 
   const all = useMemo(() => data?.items ?? [], [data]);
-  const items = useMemo(() => all.filter(i => who === "all" || i.who === who), [all, who]);
+  const people = useMemo(() => [...new Set(all.map(i => i.owner).filter((o): o is string => !!o))].sort(), [all]);
+  const items = useMemo(() => all.filter(i =>
+    (who === "all" || i.who === who) && (person === "all" || i.level === "routine" || i.owner === person)), [all, who, person]);
   const tasks = items.filter(i => i.level !== "routine");
   const routine = items.filter(i => i.level === "routine");
   const doneCount = items.filter(i => done[i.id]).length;
@@ -240,6 +243,18 @@ export default function ActionsPage() {
               );
             })}
           </div>
+
+          {people.length > 0 && (
+            <div className="-mt-2 flex flex-wrap items-center gap-1.5">
+              <span className="mr-1 text-[12px] text-os-faint">ผู้ดูแลเพจ</span>
+              {["all", ...people].map(p => (
+                <button key={p} onClick={() => setPerson(p)}
+                  className={`rounded-full px-3 py-1 text-[12px] ring-1 transition ${person === p ? "bg-os-violet/20 text-os-text ring-os-violet/50" : "text-os-muted ring-white/[0.08] hover:text-os-text"}`}>
+                  {p === "all" ? "ทุกคน" : p}
+                </button>
+              ))}
+            </div>
+          )}
 
           <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
             {/* Tasks */}

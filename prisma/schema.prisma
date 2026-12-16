@@ -255,3 +255,13 @@ model QueueBooking {
 
   @@index([clinicKey, yearMonth])
 }
+
+// ── Agency OS: who on the team looks after each page ─────────────────────────
+model PageOwner {
+  pageId    String   @id
+  owner     String
+  updatedBy String   @default("")
+  updatedAt DateTime @default(now()) @updatedAt
+
+  @@index([owner])
+}

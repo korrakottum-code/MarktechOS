@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/server/prisma";
 import { AuthenticationError, getPageAccessForCurrentUser } from "@/lib/server/allowed-pages";
+import { requireAdmin } from "@/lib/server/require-admin";
 
 // ── GET /api/accounts ────────────────────────────────────────────────────────
 // Health of every page we run ads for: yesterday's spend / chats / cost per chat,
@@ -18,7 +19,7 @@ const addDays = (ymd: string, n: number) => bkkDate(new Date(Date.parse(`${ymd}T
 
 export type AccountStatus = "red" | "yellow" | "green" | "off";
 export interface AccountRow {
-  pageId: string; pageName: string;
+  pageId: string; pageName: string; owner: string;
   status: AccountStatus; flags: [boolean, boolean, boolean]; isNew: boolean;
   ySpend: number; yInbox: number; yCpi: number | null;
   inbox28: number; inboxPrev: number; inboxPct: number | null;
@@ -44,7 +45,7 @@ export async function GET() {
   const prevStart = addDays(end, -55);
   const days = Array.from({ length: 28 }, (_, i) => addDays(start, i));
 
-  const [rows, names] = await Promise.all([
+  const [rows, names, owners, admin] = await Promise.all([
     prisma.$queryRaw<{ pageId: string; pageName: string; date: string; spend: number; inbox: number; leads: number }[]>(Prisma.sql`
       SELECT "pageId", MAX("pageName") AS "pageName", date,
         SUM(spend)::float AS spend, SUM(inbox)::float AS inbox, SUM(leads)::float AS leads
@@ -53,7 +54,10 @@ export async function GET() {
       GROUP BY "pageId", date
     `),
     prisma.pageNameCache.findMany(),
+    prisma.pageOwner.findMany(),
+    requireAdmin(),
   ]);
+  const ownerOf = new Map(owners.map(o => [o.pageId, o.owner]));
 
   const nameOf = new Map(names.map(n => [n.pageId, n.pageName]));
   const byPage = new Map<string, { name: string; cur: Map<string, { spend: number; inbox: number; leads: number }>; prevInbox: number; prevLeads: number }>();
@@ -86,7 +90,7 @@ export async function GET() {
     const n = flags.filter(Boolean).length;
     const y = daily[27];
     accounts.push({
-      pageId, pageName: p.name,
+      pageId, pageName: p.name, owner: ownerOf.get(pageId) ?? "",
       status: spend28 === 0 ? "off" : n >= 2 ? "red" : n === 1 ? "yellow" : "green",
       flags, isNew,
       ySpend: y.spend, yInbox: y.inbox, yCpi: y.inbox > 0 ? y.spend / y.inbox : null,
@@ -97,5 +101,5 @@ export async function GET() {
   const order: Record<AccountStatus, number> = { red: 0, yellow: 1, green: 2, off: 3 };
   accounts.sort((a, b) => order[a.status] - order[b.status] || (a.inboxPct ?? 999) - (b.inboxPct ?? 999));
 
-  return NextResponse.json({ end, start, prevStart, days, accounts });
+  return NextResponse.json({ end, start, prevStart, days, accounts, canEditOwners: !!admin });
 }
