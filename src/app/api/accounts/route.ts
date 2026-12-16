@@ -3,14 +3,13 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/server/prisma";
 import { AuthenticationError, getPageAccessForCurrentUser } from "@/lib/server/allowed-pages";
 import { requireAdmin } from "@/lib/server/require-admin";
+import { fastChecks, statusOf, STATUS_RULES, type FastCheck } from "@/lib/page-status";
 
 // ── GET /api/accounts ────────────────────────────────────────────────────────
 // Health of every page we run ads for: yesterday's spend / chats / cost per chat,
-// and the last 28 days against the 28 before. Status uses the same three checks
-// as the daily Inbox report the team already reads:
-//   1) chats over 28 days down ≥15%   2) chats/day down two weeks in a row
-//   3) cost per chat last week ≥30% above the 3 weeks before
-// 2–3 checks = red, 1 = yellow, 0 = green, no spend in 28 days = off.
+// and the last 28 days against the 28 before. Status rules live in
+// src/lib/page-status.ts (last 3 days and yesterday vs the 7 days before;
+// the 28-day trend is a slow signal that alone only makes a page yellow).
 
 export const dynamic = "force-dynamic";
 
@@ -20,7 +19,8 @@ const addDays = (ymd: string, n: number) => bkkDate(new Date(Date.parse(`${ymd}T
 export type AccountStatus = "red" | "yellow" | "green" | "off";
 export interface AccountRow {
   pageId: string; pageName: string; owner: string;
-  status: AccountStatus; flags: [boolean, boolean, boolean]; isNew: boolean;
+  status: AccountStatus; flags: [boolean, boolean, boolean, boolean]; isNew: boolean;
+  fast: FastCheck;                     // numbers behind flags 1–3
   ySpend: number; yInbox: number; yCpi: number | null;
   inbox28: number; inboxPrev: number; inboxPct: number | null;
   spend28: number; leads28: number; leadsPrev: number;
@@ -82,17 +82,14 @@ export async function GET() {
     const cpiPct = cpiPrev && cpiLast ? (cpiLast / cpiPrev - 1) * 100 : null;
     const isNew = p.prevInbox === 0;
     const inboxPct = isNew ? null : (inbox28 / p.prevInbox - 1) * 100;
-    const flags: [boolean, boolean, boolean] = [
-      inboxPct != null && inboxPct <= -15,
-      weeks[3] < weeks[2] && weeks[2] < weeks[1],
-      cpiPct != null && cpiPct >= 30,
-    ];
-    const n = flags.filter(Boolean).length;
+    const fast = fastChecks(daily);
+    const slow = inboxPct != null && inboxPct <= -STATUS_RULES.slowDrop28d;
+    const flags: [boolean, boolean, boolean, boolean] = [...fast.flags, slow];
     const y = daily[27];
     accounts.push({
       pageId, pageName: p.name, owner: ownerOf.get(pageId) ?? "",
-      status: spend28 === 0 ? "off" : n >= 2 ? "red" : n === 1 ? "yellow" : "green",
-      flags, isNew,
+      status: statusOf(fast.flags, slow, spend28),
+      flags, fast, isNew,
       ySpend: y.spend, yInbox: y.inbox, yCpi: y.inbox > 0 ? y.spend / y.inbox : null,
       inbox28, inboxPrev: p.prevInbox, inboxPct, spend28, leads28, leadsPrev: p.prevLeads,
       weeks, cpiPrev, cpiLast, cpiPct, daily,

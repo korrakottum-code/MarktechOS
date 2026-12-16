@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Check, FileSpreadsheet, Info, Link2, Loader2, Search, ShieldCheck, Upload } from "lucide-react";
 import type { SheetBooking } from "@/lib/queue-sheet";
+import { QUEUE_PRESETS, presetForFile } from "@/lib/queue-presets";
 
 // ── Types (mirror /api/queue-match) ──────────────────────────────────────────
 interface ClinicMatch {
@@ -60,6 +61,91 @@ function StepDot({ n, done, active }: { n: number; done: boolean; active: boolea
       ${done ? "bg-emerald-400/15 text-emerald-300 ring-emerald-400/40" : active ? "bg-os-lime/15 text-os-lime ring-os-lime/50" : "bg-white/[0.04] text-os-muted ring-white/[0.08]"}`}>
       {done ? <Check size={14} /> : n}
     </span>
+  );
+}
+
+// ── Bulk import: drop many sheets at once, each matched to a known clinic by its file name ─
+type BulkRow = { file: File; preset: string; state: "wait" | "busy" | "done" | "error"; msg: string };
+function BulkPanel({ onDone }: { onDone: () => void }) {
+  const [rows, setRows] = useState<BulkRow[]>([]);
+  const [month, setMonth] = useState(thisMonth());
+  const [busy, setBusy] = useState(false);
+  const set = (i: number, patch: Partial<BulkRow>) => setRows(r => r.map((x, k) => (k === i ? { ...x, ...patch } : x)));
+
+  const pick = (files: FileList | null) => {
+    if (!files) return;
+    setRows([...files].map(file => ({ file, preset: presetForFile(file.name)?.name ?? "", state: "wait", msg: "" })));
+  };
+
+  const run = async () => {
+    setBusy(true);
+    const { readQueueSheet } = await import("@/lib/queue-sheet");
+    for (let i = 0; i < rows.length; i++) {
+      const r = rows[i];
+      const p = QUEUE_PRESETS.find(x => x.name === r.preset);
+      if (!p || p.pageIds.length === 0) { set(i, { state: "error", msg: p ? "ยังไม่รู้ว่าคลินิกนี้ใช้เพจไหน ใช้แบบทีละไฟล์ด้านล่าง" : "เลือกคลินิกก่อน" }); continue; }
+      set(i, { state: "busy", msg: "กำลังอ่าน…" });
+      try {
+        const { rows: bookings } = await readQueueSheet(await r.file.arrayBuffer(), { month });
+        if (bookings.length === 0) throw new Error("ไม่พบคิวในไฟล์ (หัวคอลัมน์อาจไม่ตรงแม่แบบ)");
+        const res = await fetch("/api/queue-import", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ clinicName: p.name, pageIds: p.pageIds, rows: bookings as SheetBooking[] }),
+        });
+        const j = await res.json();
+        if (!res.ok) throw new Error(j.error || `HTTP ${res.status}`);
+        set(i, { state: "done", msg: `${fmt(j.bookings)} คิว · ${j.months.join(", ")}` });
+      } catch (e) {
+        set(i, { state: "error", msg: e instanceof Error ? e.message : String(e) });
+      }
+    }
+    setBusy(false);
+    onDone();
+  };
+
+  const ready = rows.filter(r => r.preset).length;
+  return (
+    <div className="rounded-[20px] bg-os-card p-5 ring-1 ring-white/[0.06] lg:p-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h3 className="flex items-center gap-2 text-base font-bold text-os-text">
+          <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-os-lime/10 text-os-lime"><FileSpreadsheet size={16} /></span>
+          นำเข้าทีละหลายคลินิก
+        </h3>
+        <p className="text-[12px] text-os-muted">ดาวน์โหลดชีตคิวเป็น .xlsx แล้วเลือกพร้อมกันทุกไฟล์ ระบบดูชื่อไฟล์ว่าเป็นคลินิกไหน</p>
+      </div>
+      <div className="mt-4 flex flex-wrap items-end gap-3">
+        <label className="flex cursor-pointer items-center gap-2 rounded-xl border border-dashed border-white/[0.12] px-4 py-2.5 text-[13px] text-os-muted transition hover:border-os-lime/50">
+          <Upload size={15} /> เลือกไฟล์ (หลายไฟล์ได้)
+          <input type="file" accept=".xlsx" multiple className="hidden" onChange={e => pick(e.target.files)} />
+        </label>
+        <label className="text-[12px] text-os-muted">เดือนของชีตแบบรายวัน (NV)
+          <input type="month" value={month} onChange={e => setMonth(e.target.value)} className="mt-1 block rounded-xl bg-os-bg/70 px-3 py-2 text-sm text-os-text ring-1 ring-white/[0.08] outline-none focus:ring-os-lime/50" />
+        </label>
+        <button onClick={run} disabled={busy || ready === 0}
+          className="ml-auto flex items-center gap-2 rounded-xl bg-os-lime px-4 py-2.5 text-sm font-bold text-os-bg transition hover:brightness-110 disabled:opacity-50">
+          {busy ? <Loader2 size={15} className="animate-spin" /> : <Upload size={15} />} นำเข้า {ready} ไฟล์
+        </button>
+      </div>
+      {rows.length > 0 && (
+        <div className="mt-4 divide-y divide-white/[0.05] rounded-2xl bg-white/[0.02] ring-1 ring-white/[0.05]">
+          {rows.map((r, i) => (
+            <div key={i} className="flex flex-wrap items-center gap-3 px-4 py-2.5 text-[13px]">
+              <span className="min-w-0 flex-1 truncate text-os-text">{r.file.name}</span>
+              <select value={r.preset} onChange={e => set(i, { preset: e.target.value })} disabled={busy}
+                className="rounded-lg bg-os-bg px-2 py-1 text-[12px] text-os-text ring-1 ring-white/[0.08] outline-none">
+                <option value="">เลือกคลินิก</option>
+                {QUEUE_PRESETS.map(p => <option key={p.name} value={p.name}>{p.name}</option>)}
+              </select>
+              <span className={`w-[260px] truncate text-[12px] ${r.state === "error" ? "text-rose-300" : r.state === "done" ? "text-emerald-300" : "text-os-muted"}`}>
+                {r.state === "busy" && <Loader2 size={12} className="mr-1 inline animate-spin" />}
+                {r.state === "done" && <Check size={12} className="mr-1 inline" />}
+                {r.msg || (r.preset ? "พร้อมนำเข้า" : "ไม่รู้ว่าเป็นคลินิกไหน")}
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -257,6 +343,7 @@ export default function QueueMatchPage() {
         </div>
       </div>
 
+      <BulkPanel onDone={() => setReload(n => n + 1)} />
       <UploadPanel pages={pages} onDone={() => setReload(n => n + 1)} />
 
       {result?.error && <div className="rounded-2xl bg-rose-500/10 p-4 text-sm text-rose-300 ring-1 ring-rose-500/30">{result.error}</div>}

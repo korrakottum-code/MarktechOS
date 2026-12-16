@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { BarChart3, ClipboardList, Gauge, GitCompareArrows, Link2, ListChecks, LogOut, Menu, Route, Settings, X } from "lucide-react";
+import { BarChart3, ClipboardList, Gauge, GitCompareArrows, Link2, ListChecks, LogOut, Menu, Route, Settings, X, Moon } from "lucide-react";
 import { useAuthSession } from "@/lib/use-auth-session";
 import { ExcludedPagesProvider } from "@/lib/use-excluded-pages";
 import { getSupabaseBrowserClient } from "@/lib/supabase/browser";
@@ -15,6 +15,7 @@ const NAV = [
       { href: "/accounts", label: "ภาพรวมบัญชี", icon: Gauge },
       { href: "/actions", label: "งานวันนี้", icon: ListChecks },
       { href: "/tasks", label: "งานที่มอบหมาย", icon: ClipboardList },
+      { href: "/summary", label: "สรุปประจำวัน", icon: Moon },
     ],
   },
   {
@@ -33,7 +34,7 @@ const NAV = [
     ],
   },
 ] as { group: string; items: { href: string; label: string; icon: typeof Gauge; adminOnly?: boolean; clientToo?: boolean }[] }[];
-const TITLES: Record<string, string> = { "/report": "รายงานแอด", "/compare": "เทียบเพจ", "/admin": "ผู้ใช้และสิทธิ์", "/accounts": "ภาพรวมบัญชี", "/tasks": "งานที่มอบหมาย", "/actions": "งานวันนี้", "/journey": "เส้นทางลูกค้า", "/queue-match": "จับคู่คิวกับแชท" };
+const TITLES: Record<string, string> = { "/report": "รายงานแอด", "/compare": "เทียบเพจ", "/admin": "ผู้ใช้และสิทธิ์", "/accounts": "ภาพรวมบัญชี", "/tasks": "งานที่มอบหมาย", "/actions": "งานวันนี้", "/summary": "สรุปประจำวัน", "/journey": "เส้นทางลูกค้า", "/queue-match": "จับคู่คิวกับแชท" };
 const ROLE_TH: Record<string, string> = { ceo: "ผู้บริหาร", admin: "แอดมินระบบ", finance: "บัญชี", am: "ผู้ดูแลลูกค้า", content: "คอนเทนต์", ads: "คนยิงแอด", client: "ลูกค้า" };
 
 const TH_DAYS = ["อา.", "จ.", "อ.", "พ.", "พฤ.", "ศ.", "ส."];

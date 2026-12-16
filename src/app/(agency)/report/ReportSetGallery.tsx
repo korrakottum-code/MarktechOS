@@ -178,28 +178,28 @@ export default function ReportSetGallery({ canManage }: { canManage: boolean }) 
   return (
     <div className="py-6 space-y-6 max-w-5xl mx-auto">
       <div>
-        <h1 className="text-2xl font-bold text-foreground flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-gold-500/20 to-gold-600/10 flex items-center justify-center border border-gold-500/20">
+        <h1 className="text-2xl font-bold text-os-text flex items-center gap-3">
+          <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-os-lime/20 to-gold-600/10 flex items-center justify-center border border-os-lime/20">
             <LayoutGrid size={20} className="text-gold-text" />
           </div>
           เลือกชุดที่ต้องการดู
         </h1>
-        <p className="text-sm text-foreground-muted mt-1">แต่ละชุดคือกลุ่มเพจที่บันทึกไว้ พร้อมภาพรวม 7 วันล่าสุด</p>
+        <p className="text-sm text-os-muted mt-1">แต่ละชุดคือกลุ่มเพจที่บันทึกไว้ พร้อมภาพรวม 7 วันล่าสุด</p>
       </div>
 
       {/* View all */}
       <button type="button" onClick={viewAll} disabled={allPages.length === 0}
-        className="w-full flex items-center justify-between px-5 py-4 rounded-2xl bg-gradient-to-br from-gold-500/10 to-gold-600/5 border border-gold-500/25 hover:border-gold-500/50 transition-colors text-left group disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:border-gold-500/25"
+        className="w-full flex items-center justify-between px-5 py-4 rounded-2xl bg-gradient-to-br from-os-lime/10 to-gold-600/5 border border-os-lime/25 hover:border-os-lime/50 transition-colors text-left group disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:border-os-lime/25"
       >
         <div>
           <p className="text-sm font-bold text-gold-text">ดูภาพรวมทุกสาขา</p>
-          <p className="text-xs text-foreground-muted mt-0.5">{allPages.length} เพจทั้งหมด</p>
+          <p className="text-xs text-os-muted mt-0.5">{allPages.length} เพจทั้งหมด</p>
         </div>
         <span className="text-gold-text opacity-0 group-hover:opacity-100 transition-opacity text-sm">เปิดดู →</span>
       </button>
 
       {loading ? (
-        <div className="flex items-center justify-center py-16 text-foreground-muted text-sm gap-2">
+        <div className="flex items-center justify-center py-16 text-os-muted text-sm gap-2">
           <Loader2 size={16} className="animate-spin" /> กำลังโหลดชุดที่บันทึกไว้...
         </div>
       ) : error ? (
@@ -211,46 +211,46 @@ export default function ReportSetGallery({ canManage }: { canManage: boolean }) 
           {sets.map(set => (
             <button key={set.id} type="button" onClick={() => openSet(set.pageIds)} disabled={cardActionsLocked}
               className={`text-left p-5 rounded-2xl bg-surface/50 border transition-colors space-y-3 group relative disabled:cursor-not-allowed ${
-                editingId === set.id ? "border-gold-500/50" : "border-border hover:border-gold-500/40"
+                editingId === set.id ? "border-os-lime/50" : "border-border hover:border-os-lime/40"
               }`}
             >
               {canManage && (
                 <div className="absolute top-3 right-3 flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-all">
                   <button type="button" onClick={(e) => startEdit(set, e)} disabled={cardActionsLocked}
-                    className="p-1.5 rounded-lg text-foreground-muted hover:bg-gold-500/15 hover:text-gold-text disabled:opacity-30 disabled:pointer-events-none"
+                    className="p-1.5 rounded-lg text-os-muted hover:bg-os-lime/15 hover:text-gold-text disabled:opacity-30 disabled:pointer-events-none"
                   >
                     <Pencil size={13} />
                   </button>
                   <button type="button" onClick={(e) => deleteSet(set, e)} disabled={cardActionsLocked}
-                    className="p-1.5 rounded-lg text-foreground-muted hover:bg-red-500/15 hover:text-red-400 disabled:opacity-30 disabled:pointer-events-none"
+                    className="p-1.5 rounded-lg text-os-muted hover:bg-red-500/15 hover:text-red-400 disabled:opacity-30 disabled:pointer-events-none"
                   >
                     {deletingId === set.id ? <Loader2 size={13} className="animate-spin" /> : <Trash2 size={13} />}
                   </button>
                 </div>
               )}
               <div>
-                <p className="font-bold text-foreground pr-12">{set.name}</p>
-                <p className="text-xs text-foreground-muted mt-0.5">{fmtNames(set.pageNames)}</p>
+                <p className="font-bold text-os-text pr-12">{set.name}</p>
+                <p className="text-xs text-os-muted mt-0.5">{fmtNames(set.pageNames)}</p>
               </div>
               <div className="flex items-center gap-4 pt-2 border-t border-border/50 text-xs">
-                <span className="flex items-center gap-1.5 text-foreground-muted">
-                  <DollarSign size={12} className="text-emerald-400" /> {fmtCurrency(set.overview.spend)}
+                <span className="flex items-center gap-1.5 text-os-muted">
+                  <DollarSign size={12} className="text-os-lime" /> {fmtCurrency(set.overview.spend)}
                 </span>
-                <span className="flex items-center gap-1.5 text-foreground-muted">
-                  <MessageCircle size={12} className="text-blue-400" /> {set.overview.inbox.toLocaleString("th-TH")}
+                <span className="flex items-center gap-1.5 text-os-muted">
+                  <MessageCircle size={12} className="text-os-text" /> {set.overview.inbox.toLocaleString("th-TH")}
                 </span>
-                <span className="flex items-center gap-1.5 text-foreground-muted">
-                  <UsersIcon size={12} className="text-purple-400" /> {set.overview.leads.toLocaleString("th-TH")}
+                <span className="flex items-center gap-1.5 text-os-muted">
+                  <UsersIcon size={12} className="text-os-text" /> {set.overview.leads.toLocaleString("th-TH")}
                 </span>
               </div>
-              <p className="text-[10px] text-foreground-muted/60">7 วันล่าสุด</p>
+              <p className="text-[10px] text-os-muted/60">7 วันล่าสุด</p>
             </button>
           ))}
 
           {canManage && !creating && (
             <button type="button" onClick={startCreate} disabled={deletingId !== null}
               title={deletingId !== null ? "รอลบชุดเดิมให้เสร็จก่อน" : undefined}
-              className="flex flex-col items-center justify-center gap-2 p-5 rounded-2xl border border-dashed border-border hover:border-gold-500/50 text-foreground-muted hover:text-gold-text transition-colors min-h-[140px] disabled:opacity-40 disabled:cursor-not-allowed"
+              className="flex flex-col items-center justify-center gap-2 p-5 rounded-2xl border border-dashed border-border hover:border-os-lime/50 text-os-muted hover:text-gold-text transition-colors min-h-[140px] disabled:opacity-40 disabled:cursor-not-allowed"
             >
               <Plus size={20} />
               <span className="text-sm font-medium">สร้างชุดใหม่</span>
@@ -260,16 +260,16 @@ export default function ReportSetGallery({ canManage }: { canManage: boolean }) 
       )}
 
       {sets.length === 0 && !loading && !error && !creating && (
-        <p className="text-center text-sm text-foreground-muted py-4">ยังไม่มีชุดที่บันทึกไว้{canManage ? " — กด \"สร้างชุดใหม่\" เพื่อเริ่มต้น" : ""}</p>
+        <p className="text-center text-sm text-os-muted py-4">ยังไม่มีชุดที่บันทึกไว้{canManage ? " — กด \"สร้างชุดใหม่\" เพื่อเริ่มต้น" : ""}</p>
       )}
 
       {/* Create set panel */}
       {creating && (
-        <div className="p-5 rounded-2xl bg-surface/50 border border-gold-500/30 space-y-4">
+        <div className="p-5 rounded-2xl bg-surface/50 border border-os-lime/30 space-y-4">
           <div className="flex items-center justify-between">
-            <h2 className="text-sm font-bold text-foreground">{editingId ? "แก้ไขชุด" : "สร้างชุดใหม่"}</h2>
+            <h2 className="text-sm font-bold text-os-text">{editingId ? "แก้ไขชุด" : "สร้างชุดใหม่"}</h2>
             <button type="button" onClick={closeCreatePanel}
-              className="p-1 rounded-lg hover:bg-surface-hover text-foreground-muted">
+              className="p-1 rounded-lg hover:bg-surface-hover text-os-muted">
               <X size={16} />
             </button>
           </div>
@@ -278,7 +278,7 @@ export default function ReportSetGallery({ canManage }: { canManage: boolean }) 
             <input
               type="text" placeholder="ตั้งชื่อชุด เช่น ภาคเหนือ, ลูกค้า VIP..."
               value={newName} onChange={e => setNewName(e.target.value)}
-              className="w-full bg-background/50 border border-border rounded-xl px-4 py-2.5 text-sm text-foreground placeholder:text-foreground-muted/30 focus:outline-none focus:border-gold-500/50"
+              className="w-full bg-background/50 border border-border rounded-xl px-4 py-2.5 text-sm text-os-text placeholder:text-os-muted/30 focus:outline-none focus:border-os-lime/50"
             />
             {newName.length > 0 && !newName.trim() && (
               <p className="text-[11px] text-red-400 mt-1">ชื่อชุดต้องไม่เป็นช่องว่างล้วน</p>
@@ -287,16 +287,16 @@ export default function ReportSetGallery({ canManage }: { canManage: boolean }) 
 
           <div className="flex items-center gap-2">
             <div className="relative flex-1">
-              <Search size={14} className="absolute left-3 top-2.5 text-foreground-muted" />
+              <Search size={14} className="absolute left-3 top-2.5 text-os-muted" />
               <input
                 type="text" placeholder="ค้นหาเพจ..."
                 value={pageSearch} onChange={e => setPageSearch(e.target.value)}
-                className="w-full bg-background/50 border border-border rounded-lg pl-8 pr-3 py-2 text-xs text-foreground placeholder:text-foreground-muted/30 focus:outline-none focus:border-gold-500/50"
+                className="w-full bg-background/50 border border-border rounded-lg pl-8 pr-3 py-2 text-xs text-os-text placeholder:text-os-muted/30 focus:outline-none focus:border-os-lime/50"
               />
             </div>
             <button type="button" onClick={() => setShowSelectedOnly(v => !v)}
               className={`shrink-0 px-3 py-2 rounded-lg text-xs font-bold border transition-colors ${
-                showSelectedOnly ? "bg-gold-500/15 text-gold-text border-gold-500/30" : "text-foreground-muted border-border hover:border-gold-500/50"
+                showSelectedOnly ? "bg-os-lime/15 text-gold-text border-os-lime/30" : "text-os-muted border-border hover:border-os-lime/50"
               }`}
             >
               เลือกแล้ว {newPageIds.size}
@@ -305,11 +305,11 @@ export default function ReportSetGallery({ canManage }: { canManage: boolean }) 
 
           <div className="max-h-56 overflow-y-auto space-y-1 border border-border rounded-xl p-2 bg-background/30">
             {pagesLoading ? (
-              <div className="flex items-center justify-center gap-2 py-4 text-xs text-foreground-muted">
+              <div className="flex items-center justify-center gap-2 py-4 text-xs text-os-muted">
                 <Loader2 size={12} className="animate-spin" /> กำลังโหลดรายชื่อเพจ...
               </div>
             ) : filteredPages.length === 0 ? (
-              <p className="text-center py-4 text-xs text-foreground-muted">
+              <p className="text-center py-4 text-xs text-os-muted">
                 {showSelectedOnly && newPageIds.size === 0 ? "ยังไม่ได้เลือกเพจ" : "ไม่พบเพจ"}
               </p>
             ) : (
@@ -318,10 +318,10 @@ export default function ReportSetGallery({ canManage }: { canManage: boolean }) 
                 return (
                   <button key={page.pageId} type="button" onClick={() => togglePage(page.pageId)}
                     className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs transition-all ${
-                      selected ? "bg-gold-500/10 text-foreground border border-gold-500/20" : "text-foreground-muted hover:bg-surface-hover border border-transparent"
+                      selected ? "bg-os-lime/10 text-os-text border border-os-lime/20" : "text-os-muted hover:bg-surface-hover border border-transparent"
                     }`}
                   >
-                    <div className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 ${selected ? "bg-gold-500 border-gold-500" : "border-border"}`}>
+                    <div className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 ${selected ? "bg-os-lime border-os-lime" : "border-border"}`}>
                       {selected && <Check size={10} className="text-navy-950" />}
                     </div>
                     <span className="truncate text-left">{page.pageName}</span>
@@ -332,9 +332,9 @@ export default function ReportSetGallery({ canManage }: { canManage: boolean }) 
           </div>
 
           <div className="flex items-center justify-between">
-            <span className="text-[10px] text-foreground-muted">เลือกแล้ว {newPageIds.size} เพจ</span>
+            <span className="text-[10px] text-os-muted">เลือกแล้ว {newPageIds.size} เพจ</span>
             <button type="button" onClick={saveNewSet} disabled={saving || !newName.trim() || newPageIds.size === 0}
-              className="flex items-center gap-2 px-4 py-2 bg-gradient-to-br from-gold-400 to-gold-600 text-navy-950 rounded-xl text-xs font-bold hover:from-gold-300 hover:to-gold-500 transition-all disabled:opacity-40"
+              className="flex items-center gap-2 px-4 py-2 bg-gradient-to-br from-os-lime to-gold-600 text-navy-950 rounded-xl text-xs font-bold hover:from-os-lime hover:to-os-lime transition-all disabled:opacity-40"
             >
               {saving ? <Loader2 size={12} className="animate-spin" /> : <Plus size={12} />}
               {editingId ? "บันทึกการแก้ไข" : "บันทึกชุด"}

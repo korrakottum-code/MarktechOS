@@ -228,10 +228,10 @@ export default function PageDetailPage() {
   if (loading) return (
     <div className="flex flex-col items-center justify-center h-64 gap-4">
       <div className="relative w-14 h-14">
-        <div className="absolute inset-0 border-2 border-gold-500/20 rounded-full" />
-        <div className="absolute inset-0 border-2 border-gold-500 border-t-transparent rounded-full animate-spin" />
+        <div className="absolute inset-0 border-2 border-os-lime/20 rounded-full" />
+        <div className="absolute inset-0 border-2 border-os-lime border-t-transparent rounded-full animate-spin" />
       </div>
-      <p className="text-sm text-foreground-muted animate-pulse">กำลังโหลดข้อมูลเพจ...</p>
+      <p className="text-sm text-os-muted animate-pulse">กำลังโหลดข้อมูลเพจ...</p>
     </div>
   );
 
@@ -250,23 +250,23 @@ export default function PageDetailPage() {
       {/* ── Header ── */}
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <button onClick={() => router.push(`/report?since=${since}&until=${until}`)} className="flex items-center gap-1.5 text-foreground-muted hover:text-gold-400 transition-colors mb-2 text-sm">
-            <ArrowLeft size={14} /> กลับ Dashboard
+          <button onClick={() => router.push(`/report?since=${since}&until=${until}`)} className="flex items-center gap-1.5 text-os-muted hover:text-os-lime transition-colors mb-2 text-sm">
+            <ArrowLeft size={14} /> กลับรายงานแอด
           </button>
-          <h1 className="text-2xl font-bold text-foreground flex items-center gap-2">
+          <h1 className="text-2xl font-bold text-os-text flex items-center gap-2">
             <span>🏥</span> {pageName || pageId}
           </h1>
-          <p className="text-foreground-muted mt-0.5 text-sm">
+          <p className="text-os-muted mt-0.5 text-sm">
             Page ID: {pageId} · Ad Account: {adAccountId || "—"} · {campaigns.length} campaigns
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center gap-2 px-3 py-2 bg-navy-900 border border-border rounded-xl">
-            <Calendar size={13} className="text-gold-400 shrink-0" />
-            <input type="date" value={since} onChange={e => setSince(e.target.value)} className="bg-transparent text-xs text-foreground focus:outline-none w-28" />
-            <span className="text-foreground-muted text-xs">→</span>
-            <input type="date" value={until} onChange={e => setUntil(e.target.value)} className="bg-transparent text-xs text-foreground focus:outline-none w-28" />
+          <div className="flex items-center gap-2 px-3 py-2 bg-os-card border border-border rounded-xl">
+            <Calendar size={13} className="text-os-lime shrink-0" />
+            <input type="date" value={since} onChange={e => setSince(e.target.value)} className="bg-transparent text-xs text-os-text focus:outline-none w-28" />
+            <span className="text-os-muted text-xs">→</span>
+            <input type="date" value={until} onChange={e => setUntil(e.target.value)} className="bg-transparent text-xs text-os-text focus:outline-none w-28" />
           </div>
           <div className="flex gap-1">
             {[
@@ -280,13 +280,13 @@ export default function PageDetailPage() {
               <button key={p.label} onClick={() => { setSince(p.s); setUntil(p.u); }}
                 className={`px-2.5 py-1.5 rounded-lg text-[11px] font-medium transition-all border ${
                   since === p.s && until === p.u
-                    ? "bg-gold-500/20 border-gold-500/40 text-gold-400"
-                    : "bg-navy-800 border-border text-foreground-muted hover:text-foreground"
+                    ? "bg-os-lime/20 border-os-lime/40 text-os-lime"
+                    : "bg-os-raised border-border text-os-muted hover:text-os-text"
                 }`}>{p.label}</button>
             ))}
           </div>
           <button onClick={handleSync} disabled={syncing}
-            className="flex items-center gap-2 px-4 py-2 bg-gold-500 text-navy-950 rounded-xl text-sm font-bold hover:bg-gold-400 transition-all shadow-lg shadow-gold-500/20 disabled:opacity-60">
+            className="flex items-center gap-2 px-4 py-2 bg-os-lime text-os-bg rounded-xl text-sm font-bold hover:bg-os-lime transition-all shadow-os-lime/20 disabled:opacity-60">
             <RefreshCw size={14} className={syncing ? "animate-spin" : ""} />
             {syncing ? "Syncing..." : "Sync"}
           </button>
@@ -294,44 +294,43 @@ export default function PageDetailPage() {
       </div>
 
       {syncMsg && (
-        <div className="px-4 py-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-sm text-emerald-400">{syncMsg}</div>
+        <div className="px-4 py-2.5 rounded-xl bg-os-lime/10 border border-os-lime/20 text-sm text-os-lime">{syncMsg}</div>
       )}
 
-      {/* ── KPI Cards ── */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3">
-        {[
-          { label: "Cost",        value: thb(kpis.spend),       icon: DollarSign,    color: "text-gold-400",    bg: "from-gold-500/20 to-gold-500/5" },
-          { label: "Impressions", value: num(kpis.impressions), icon: Eye,           color: "text-sky-400",     bg: "from-sky-500/20 to-sky-500/5" },
-          { label: "Inbox",       value: num(kpis.inbox),       icon: MessageCircle, color: "text-blue-400",    bg: "from-blue-500/20 to-blue-500/5" },
-          { label: "Cost/Inbox",  value: thb(kpis.cpi),         icon: Target,        color: "text-cyan-400",    bg: "from-cyan-500/20 to-cyan-500/5" },
-          { label: "Lead",        value: num(kpis.leads),       icon: Users,         color: "text-purple-400",  bg: "from-purple-500/20 to-purple-500/5" },
-          { label: "Cost/Lead",   value: kpis.leads > 0 ? thb(kpis.cpl) : "—", icon: Target, color: "text-orange-400", bg: "from-orange-500/20 to-orange-500/5" },
-          { label: "Conv%",       value: pct(kpis.convRate),    icon: Activity,      color: "text-emerald-400", bg: "from-emerald-500/20 to-emerald-500/5" },
-        ].map((card, i) => {
-          const Icon = card.icon;
-          return (
-            <div key={i} className="stat-card animate-fade-in hover:border-gold-500/30 transition-all !py-4 !px-5" style={{ animationDelay: `${i * 60}ms` }}>
-              <div className="flex items-center gap-3">
-                <div className={`w-8 h-8 rounded-lg bg-gradient-to-br ${card.bg} flex items-center justify-center shrink-0`}>
-                  <Icon size={15} className={card.color} />
+      {/* ── KPI hero (same look as ภาพรวมบัญชี) ── */}
+      <div className="relative overflow-hidden rounded-[20px] bg-gradient-to-br from-os-card via-os-card to-os-panel p-5 ring-1 ring-white/[0.06] sm:p-6">
+        <div className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full bg-os-lime/10 blur-3xl" />
+        <div className="relative grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
+          {[
+            { label: "ใช้เงินไป",    value: thb(kpis.spend),       icon: DollarSign,    accent: false },
+            { label: "การมองเห็น",  value: num(kpis.impressions), icon: Eye,           accent: false },
+            { label: "แชทเข้า",     value: num(kpis.inbox),       icon: MessageCircle, accent: false },
+            { label: "ต้นทุนต่อแชท", value: thb(kpis.cpi),         icon: Target,        accent: false },
+            { label: "ลีด",         value: num(kpis.leads),       icon: Users,         accent: true },
+            { label: "ต้นทุนต่อลีด", value: kpis.leads > 0 ? thb(kpis.cpl) : "—", icon: Target, accent: false },
+            { label: "ลีดต่อแชท",   value: pct(kpis.convRate),    icon: Activity,      accent: true },
+          ].map((card, i) => {
+            const Icon = card.icon;
+            return (
+              <div key={i} className="rounded-2xl bg-white/[0.04] px-4 py-3 ring-1 ring-white/[0.06]">
+                <div className="flex items-center gap-1.5 text-[12px] text-os-muted">
+                  <Icon size={13} className={card.accent ? "text-os-lime" : "text-os-faint"} />
+                  <span className="truncate">{card.label}</span>
                 </div>
-                <div>
-                  <p className="text-lg font-bold text-foreground tracking-tight leading-tight">{card.value}</p>
-                  <p className="text-[10px] text-foreground-muted font-medium">{card.label}</p>
-                </div>
+                <p className={`mt-1.5 whitespace-nowrap text-[20px] font-bold tracking-tight lg:text-[16px] xl:text-[19px] 2xl:text-[22px] ${card.accent ? "text-os-lime" : "text-os-text"}`}>{card.value}</p>
               </div>
-            </div>
-          );
-        })}
+            );
+          })}
+        </div>
       </div>
 
       {/* ── Daily Trend Chart ── */}
       {trend.length > 0 && (
-        <div className="bg-navy-900 border border-border rounded-2xl p-6">
+        <div className="bg-os-card border border-border rounded-[20px] p-6">
           <div className="flex items-center gap-2 mb-4">
-            <TrendingUp size={15} className="text-gold-400" />
-            <h2 className="text-sm font-bold text-foreground">Overview — Inbox & CPI รายวัน</h2>
-            <span className="text-[10px] px-2 py-0.5 rounded-full bg-navy-800 text-foreground-muted border border-border">{trend.length} วัน</span>
+            <TrendingUp size={15} className="text-os-lime" />
+            <h2 className="text-sm font-bold text-os-text">Overview — Inbox & CPI รายวัน</h2>
+            <span className="text-[10px] px-2 py-0.5 rounded-full bg-os-raised text-os-muted border border-border">{trend.length} วัน</span>
           </div>
           <div className="relative h-48 flex items-end gap-[2px]">
             {trend.map((t, i) => {
@@ -347,45 +346,45 @@ export default function PageDetailPage() {
                   </div>
                   {/* Inbox bar */}
                   <div
-                    className="w-full rounded-t bg-gradient-to-t from-gold-500/80 to-gold-400/60 group-hover:from-gold-400 group-hover:to-gold-300 transition-all cursor-pointer relative"
+                    className="w-full rounded-t bg-gradient-to-t from-os-lime/80 to-os-lime/60 group-hover:from-os-lime group-hover:to-os-lime transition-all cursor-pointer relative"
                     style={{ height: `${Math.max(barH, 2)}%` }}
                     title={`${t.date}\nInbox: ${t.inbox}\nCPI: ${thb(cpi)}\nSpend: ${thb(t.spend)}\nLeads: ${t.leads}`}
                   />
                   {/* Date label */}
                   {(trend.length <= 31 || i % 2 === 0) && (
-                    <span className="text-[8px] text-foreground-muted/50 leading-none">{dayLabel}</span>
+                    <span className="text-[8px] text-os-muted/50 leading-none">{dayLabel}</span>
                   )}
                 </div>
               );
             })}
           </div>
-          <div className="flex items-center justify-center gap-6 mt-4 text-[10px] font-bold text-foreground-muted">
-            <span className="flex items-center gap-1.5"><span className="w-4 h-2.5 rounded-sm bg-gold-500/70" /> Inbox</span>
+          <div className="flex items-center justify-center gap-6 mt-4 text-[10px] font-bold text-os-muted">
+            <span className="flex items-center gap-1.5"><span className="w-4 h-2.5 rounded-sm bg-os-lime/70" /> Inbox</span>
             <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-rose-400" /> CPI</span>
           </div>
         </div>
       )}
 
       {/* ── Main Data Area (Performance by Service) ── */}
-      <div className="bg-navy-900/80 backdrop-blur-xl border border-white/5 rounded-[2rem] overflow-hidden shadow-2xl animate-fade-in" style={{ animationDelay: '500ms' }}>
+      <div className="bg-os-card backdrop-blur-xl ring-1 ring-white/[0.06] rounded-[20px] overflow-hidden animate-fade-in" style={{ animationDelay: '500ms' }}>
         
         {/* Service Filter / Header Bar */}
-        <div className="p-4 sm:p-5 border-b border-white/5 bg-navy-950/30 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="p-4 sm:p-5 border-b border-white/[0.06] bg-white/[0.02] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-purple-500/10 border border-purple-500/20 flex items-center justify-center">
-              <Image size={16} className="text-purple-400" />
+            <div className="w-10 h-10 rounded-xl bg-os-violet/10 border border-os-violet/20 flex items-center justify-center">
+              <Image size={16} className="text-os-text" />
             </div>
             <div>
-              <h2 className="text-sm font-bold text-foreground">Performance by Service</h2>
-              <p className="text-[10px] text-foreground-muted">{sortedAds.length} services found</p>
+              <h2 className="text-sm font-bold text-os-text">Performance by Service</h2>
+              <p className="text-[10px] text-os-muted">{sortedAds.length} services found</p>
             </div>
           </div>
           
-          <div className="flex items-center gap-1.5 bg-navy-950/80 p-1 rounded-2xl border border-white/5 overflow-x-auto shadow-inner">
+          <div className="flex items-center gap-1.5 bg-white/[0.02] p-1 rounded-2xl ring-1 ring-white/[0.06] overflow-x-auto">
             {(["spend", "inbox", "cpi", "leads"] as AdSort[]).map(key => (
               <button key={key} onClick={() => setAdSort(key)}
                 className={`px-3 py-1.5 rounded-xl text-[11px] font-bold transition-all whitespace-nowrap ${
-                  adSort === key ? "bg-gold-500 text-navy-950 shadow-md" : "text-foreground-muted hover:text-foreground hover:bg-white/5"
+                  adSort === key ? "bg-os-lime text-os-bg" : "text-os-muted hover:text-os-text hover:bg-white/5"
                 }`}>Sort: {key.toUpperCase()}</button>
             ))}
           </div>
@@ -393,14 +392,14 @@ export default function PageDetailPage() {
 
         {/* Filter Pills */}
         {serviceNames.length > 1 && (
-          <div className="px-5 py-3 border-b border-white/5 bg-navy-900/30 flex items-center gap-2 overflow-x-auto scrollbar-hide">
-            <Filter size={14} className="text-purple-400 shrink-0 mr-1" />
+          <div className="px-5 py-3 border-b border-white/[0.06] bg-os-card flex items-center gap-2 overflow-x-auto scrollbar-hide">
+            <Filter size={14} className="text-os-text shrink-0 mr-1" />
             <button
               onClick={() => setServiceFilter(null)}
               className={`px-3 py-1.5 rounded-xl text-[11px] font-bold transition-all whitespace-nowrap border ${
                 !serviceFilter
-                  ? "bg-purple-500/20 border-purple-500/40 text-purple-300"
-                  : "bg-navy-950/50 border-white/5 text-foreground-muted hover:text-foreground hover:bg-white/10"
+                  ? "bg-os-violet/20 border-os-violet/40 text-os-violet"
+                  : "bg-white/[0.02] border-white/[0.06] text-os-muted hover:text-os-text hover:bg-white/10"
               }`}>
               ทั้งหมด
             </button>
@@ -410,8 +409,8 @@ export default function PageDetailPage() {
                 onClick={() => setServiceFilter(serviceFilter === name ? null : name)}
                 className={`px-3 py-1.5 rounded-xl text-[11px] font-bold transition-all whitespace-nowrap border ${
                   serviceFilter === name
-                    ? "bg-purple-500/20 border-purple-500/40 text-purple-300"
-                    : "bg-navy-950/50 border-white/5 text-foreground-muted hover:text-foreground hover:bg-white/10"
+                    ? "bg-os-violet/20 border-os-violet/40 text-os-violet"
+                    : "bg-white/[0.02] border-white/[0.06] text-os-muted hover:text-os-text hover:bg-white/10"
                 }`}>
                 {name}
               </button>
@@ -423,9 +422,9 @@ export default function PageDetailPage() {
       {sortedAds.length > 0 && (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
-              <thead className="bg-navy-950/40">
+              <thead className="bg-white/[0.02]">
                 <tr className="border-b border-white/10">
-                  <th className="px-4 py-3 text-left text-[11px] font-bold text-foreground-muted uppercase tracking-wider min-w-[200px]">Service Name</th>
+                  <th className="px-4 py-3 text-left text-[11px] font-bold text-os-muted uppercase tracking-wider min-w-[200px]">Service Name</th>
                   {[
                     { key: "spend" as AdSort, label: "Spent" },
                     { key: "inbox" as AdSort, label: "Inbox" },
@@ -436,8 +435,8 @@ export default function PageDetailPage() {
                   ].map(col => (
                     <th key={col.label}
                       onClick={() => setAdSort(col.sortKey ?? col.key)}
-                      className={`px-3 py-3 text-right text-[11px] font-bold uppercase tracking-wider cursor-pointer select-none transition-colors hover:text-gold-400 ${
-                        adSort === (col.sortKey ?? col.key) ? "text-gold-400" : "text-foreground-muted"
+                      className={`px-3 py-3 text-right text-[11px] font-bold uppercase tracking-wider cursor-pointer select-none transition-colors hover:text-os-lime ${
+                        adSort === (col.sortKey ?? col.key) ? "text-os-lime" : "text-os-muted"
                       }`}>
                       {col.label} {adSort === (col.sortKey ?? col.key) ? "↓" : ""}
                     </th>
@@ -447,24 +446,24 @@ export default function PageDetailPage() {
               <tbody>
                 {sortedAds.map((ad, i) => {
                   const cpiColor = ad.cpi > 0 && avgAdCPI > 0
-                    ? ad.cpi < avgAdCPI * 0.85 ? "text-emerald-400 font-bold" : ad.cpi > avgAdCPI * 1.15 ? "text-red-400 font-bold" : "text-cyan-400/80 font-medium"
-                    : "text-foreground-muted";
+                    ? ad.cpi < avgAdCPI * 0.85 ? "text-os-lime font-bold" : ad.cpi > avgAdCPI * 1.15 ? "text-red-400 font-bold" : "text-os-text/80 font-medium"
+                    : "text-os-muted";
 
                   return (
                     <tr key={ad.adName + i}
-                      className="border-b border-white/5 hover:bg-white/5 transition-colors group">
+                      className="border-b border-white/[0.06] hover:bg-white/5 transition-colors group">
                       <td className="px-4 py-3.5">
-                        <p className="font-semibold text-foreground text-[13px] leading-tight truncate max-w-[450px] group-hover:text-gold-400 transition-colors" title={ad.adName}>{ad.adName}</p>
+                        <p className="font-semibold text-os-text text-[13px] leading-tight truncate max-w-[450px] group-hover:text-os-lime transition-colors" title={ad.adName}>{ad.adName}</p>
                       </td>
-                      <td className="px-3 py-3.5 text-right font-bold text-rose-400 text-sm">{thb(ad.spend)}</td>
-                      <td className="px-3 py-3.5 text-right font-bold text-blue-400 text-sm">{ad.inbox}</td>
+                      <td className="px-3 py-3.5 text-right font-bold text-os-text text-sm">{thb(ad.spend)}</td>
+                      <td className="px-3 py-3.5 text-right font-bold text-os-text text-sm">{ad.inbox}</td>
                       <td className="px-3 py-3.5 text-right"><span className={cpiColor}>{thb(ad.cpi)}</span></td>
-                      <td className="px-3 py-3.5 text-right text-purple-400 font-bold text-sm">{ad.leads || "—"}</td>
-                      <td className="px-3 py-3.5 text-right text-orange-400/80 font-medium">{ad.leads > 0 ? thb(ad.spend / ad.leads) : "—"}</td>
+                      <td className="px-3 py-3.5 text-right text-os-text font-bold text-sm">{ad.leads || "—"}</td>
+                      <td className="px-3 py-3.5 text-right text-os-text/80 font-medium">{ad.leads > 0 ? thb(ad.spend / ad.leads) : "—"}</td>
                       <td className="px-3 py-3.5 text-right">
                         {ad.convRate > 0 ? (
-                          <span className="text-[10px] px-2 py-1 rounded-lg bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 font-bold">{pct(ad.convRate)}</span>
-                        ) : <span className="text-foreground-muted/30 text-xs">—</span>}
+                          <span className="text-[10px] px-2 py-1 rounded-lg bg-os-lime/10 text-os-lime border border-os-lime/20 font-bold">{pct(ad.convRate)}</span>
+                        ) : <span className="text-os-muted/30 text-xs">—</span>}
                       </td>
                     </tr>
                   );
@@ -473,15 +472,15 @@ export default function PageDetailPage() {
 
               {/* Totals row */}
               <tfoot>
-                <tr className="border-t border-white/10 bg-navy-950/40">
-                  <td className="px-4 py-4 text-xs font-bold text-foreground-muted uppercase">รวม {sortedAds.length} Services</td>
-                  <td className="px-3 py-4 text-right font-bold text-gold-400 text-sm">{thb(sortedAds.reduce((s, a) => s + a.spend, 0))}</td>
-                  <td className="px-3 py-4 text-right font-bold text-blue-400 text-sm">{sortedAds.reduce((s, a) => s + a.inbox, 0)}</td>
-                  <td className="px-3 py-4 text-right font-medium text-cyan-400/80 text-[11px]">
+                <tr className="border-t border-white/10 bg-white/[0.02]">
+                  <td className="px-4 py-4 text-xs font-bold text-os-muted uppercase">รวม {sortedAds.length} Services</td>
+                  <td className="px-3 py-4 text-right font-bold text-os-lime text-sm">{thb(sortedAds.reduce((s, a) => s + a.spend, 0))}</td>
+                  <td className="px-3 py-4 text-right font-bold text-os-text text-sm">{sortedAds.reduce((s, a) => s + a.inbox, 0)}</td>
+                  <td className="px-3 py-4 text-right font-medium text-os-text/80 text-[11px]">
                     avg {thb(sortedAds.reduce((s, a) => s + a.spend, 0) / Math.max(sortedAds.reduce((s, a) => s + a.inbox, 0), 1))}
                   </td>
-                  <td className="px-3 py-4 text-right font-bold text-purple-400 text-sm">{sortedAds.reduce((s, a) => s + a.leads, 0)}</td>
-                  <td className="px-3 py-4 text-right font-medium text-orange-400/80 text-[11px]">
+                  <td className="px-3 py-4 text-right font-bold text-os-text text-sm">{sortedAds.reduce((s, a) => s + a.leads, 0)}</td>
+                  <td className="px-3 py-4 text-right font-medium text-os-text/80 text-[11px]">
                     avg {thb(sortedAds.reduce((s, a) => s + a.spend, 0) / Math.max(sortedAds.reduce((s, a) => s + a.leads, 0), 1))}
                   </td>
                   <td className="px-3 py-4"></td>
@@ -495,25 +494,25 @@ export default function PageDetailPage() {
 
       {/* ── Performance by Content (each ad separately) ── */}
       {sortedContentAds.length > 0 && (
-        <div className="bg-navy-900/80 backdrop-blur-xl border border-white/5 rounded-[2rem] overflow-hidden shadow-2xl mt-6 animate-fade-in" style={{ animationDelay: '600ms' }}>
-          <div className="px-4 sm:p-5 border-b border-white/5 bg-navy-950/30 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="bg-os-card backdrop-blur-xl ring-1 ring-white/[0.06] rounded-[20px] overflow-hidden mt-6 animate-fade-in" style={{ animationDelay: '600ms' }}>
+          <div className="px-4 sm:p-5 border-b border-white/[0.06] bg-white/[0.02] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-cyan-500/10 border border-cyan-500/20 flex items-center justify-center">
-                <Image size={16} className="text-cyan-400" />
+              <div className="w-10 h-10 rounded-xl bg-white/[0.04] border border-white/[0.06] flex items-center justify-center">
+                <Image size={16} className="text-os-text" />
               </div>
               <div>
-                <h2 className="text-sm font-bold text-foreground">Top Content Performance</h2>
-                <p className="text-[10px] text-foreground-muted">{sortedContentAds.length} ads found</p>
+                <h2 className="text-sm font-bold text-os-text">Top Content Performance</h2>
+                <p className="text-[10px] text-os-muted">{sortedContentAds.length} ads found</p>
               </div>
             </div>
           </div>
           
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
-              <thead className="bg-navy-950/40">
+              <thead className="bg-white/[0.02]">
                 <tr className="border-b border-white/10">
-                  <th className="px-4 py-3 text-left text-[11px] font-bold text-foreground-muted uppercase tracking-wider w-14"></th>
-                  <th className="px-3 py-3 text-left text-[11px] font-bold text-foreground-muted uppercase tracking-wider min-w-[120px]">Content</th>
+                  <th className="px-4 py-3 text-left text-[11px] font-bold text-os-muted uppercase tracking-wider w-14"></th>
+                  <th className="px-3 py-3 text-left text-[11px] font-bold text-os-muted uppercase tracking-wider min-w-[120px]">Content</th>
                   {[
                     { key: "spend" as AdSort, label: "Spent" },
                     { key: "inbox" as AdSort, label: "Inbox" },
@@ -524,8 +523,8 @@ export default function PageDetailPage() {
                   ].map(col => (
                     <th key={col.label}
                       onClick={() => setAdSort(col.sortKey ?? col.key)}
-                      className={`px-3 py-3 text-right text-[11px] font-bold uppercase tracking-wider cursor-pointer select-none transition-colors hover:text-gold-400 ${
-                        adSort === (col.sortKey ?? col.key) ? "text-gold-400" : "text-foreground-muted"
+                      className={`px-3 py-3 text-right text-[11px] font-bold uppercase tracking-wider cursor-pointer select-none transition-colors hover:text-os-lime ${
+                        adSort === (col.sortKey ?? col.key) ? "text-os-lime" : "text-os-muted"
                       }`}>
                       {col.label} {adSort === (col.sortKey ?? col.key) ? "↓" : ""}
                     </th>
@@ -535,16 +534,16 @@ export default function PageDetailPage() {
               <tbody>
                 {sortedContentAds.map((ad, i) => {
                   const cpiColor = ad.cpi > 0 && avgAdCPI > 0
-                    ? ad.cpi < avgAdCPI * 0.85 ? "text-emerald-400 font-bold" : ad.cpi > avgAdCPI * 1.15 ? "text-red-400 font-bold" : "text-cyan-400/80 font-medium"
-                    : "text-foreground-muted";
+                    ? ad.cpi < avgAdCPI * 0.85 ? "text-os-lime font-bold" : ad.cpi > avgAdCPI * 1.15 ? "text-red-400 font-bold" : "text-os-text/80 font-medium"
+                    : "text-os-muted";
                   return (
                     <tr key={(ad as any).adId ?? ad.adName + i}
-                      className="border-b border-white/5 hover:bg-white/5 transition-colors group/row">
+                      className="border-b border-white/[0.06] hover:bg-white/5 transition-colors group/row">
                       <td className="px-4 py-2">
                         <div
                           onClick={() => ad.thumbnailUrl && setLightbox({ url: ad.thumbnailUrl, name: ad.adName, spend: ad.spend, inbox: ad.inbox, cpi: ad.cpi, mediaType: (ad as any).mediaType })}
-                          className={`w-12 h-12 rounded-xl bg-navy-950/50 border border-white/5 overflow-hidden shrink-0 flex items-center justify-center group/thumb relative shadow-inner ${
-                            ad.thumbnailUrl ? "cursor-pointer hover:border-gold-500/50 hover:shadow-gold-500/20" : ""
+                          className={`w-12 h-12 rounded-xl bg-white/[0.02] ring-1 ring-white/[0.06] overflow-hidden shrink-0 flex items-center justify-center group/thumb relative ${
+                            ad.thumbnailUrl ? "cursor-pointer hover:border-os-lime/50 hover:shadow-os-lime/20" : ""
                           }`}>
                           {ad.thumbnailUrl ? (
                             <>
@@ -561,45 +560,45 @@ export default function PageDetailPage() {
                                 }}
                               />
                               <div className="thumb-fallback hidden w-full h-full flex items-center justify-center absolute inset-0">
-                                <Image size={14} className="text-foreground-muted/30" />
+                                <Image size={14} className="text-os-muted/30" />
                               </div>
                               <div className="absolute inset-0 bg-black/0 group-hover/thumb:bg-black/40 transition-all flex items-center justify-center">
-                                <ZoomIn size={14} className="text-white opacity-0 group-hover/thumb:opacity-100 transition-opacity drop-shadow-md" />
+                                <ZoomIn size={14} className="text-os-text opacity-0 group-hover/thumb:opacity-100 transition-opacity drop-" />
                               </div>
                               {/* Media type badge */}
                               {(ad as any).mediaType === "video" && (
-                                <div className="absolute bottom-1 right-1 bg-black/70 backdrop-blur-sm rounded px-1 py-0.5 shadow-sm">
-                                  <Play size={8} className="text-white fill-white" />
+                                <div className="absolute bottom-1 right-1 bg-black/70 backdrop-blur-sm rounded px-1 py-0.5">
+                                  <Play size={8} className="text-os-text fill-white" />
                                 </div>
                               )}
                             </>
                           ) : (
-                            <Image size={14} className="text-foreground-muted/20" />
+                            <Image size={14} className="text-os-muted/20" />
                           )}
                         </div>
                       </td>
                       <td className="px-3 py-3">
                         <div className="flex flex-col gap-1.5">
-                          <p className="font-semibold text-foreground text-[13px] leading-tight truncate max-w-[400px] group-hover/row:text-gold-400 transition-colors" title={ad.adName}>{ad.adName}</p>
+                          <p className="font-semibold text-os-text text-[13px] leading-tight truncate max-w-[400px] group-hover/row:text-os-lime transition-colors" title={ad.adName}>{ad.adName}</p>
                           <div className="flex items-center gap-1.5">
                             {(ad as any).mediaType && (
                               <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded-md ${
-                                (ad as any).mediaType === "video" ? "bg-cyan-500/15 text-cyan-400" : "bg-indigo-500/15 text-indigo-400"
+                                (ad as any).mediaType === "video" ? "bg-cyan-500/15 text-os-text" : "bg-indigo-500/15 text-os-text"
                               }`}>{(ad as any).mediaType === "video" ? "VDO" : "IMG"}</span>
                             )}
-                            <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-white/5 text-foreground-muted">{(ad as any).adCount || 1} ads</span>
+                            <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-white/5 text-os-muted">{(ad as any).adCount || 1} ads</span>
                           </div>
                         </div>
                       </td>
-                      <td className="px-3 py-3 text-right font-bold text-rose-400 text-sm">{thb(ad.spend)}</td>
-                      <td className="px-3 py-3 text-right font-bold text-blue-400 text-sm">{ad.inbox}</td>
+                      <td className="px-3 py-3 text-right font-bold text-os-text text-sm">{thb(ad.spend)}</td>
+                      <td className="px-3 py-3 text-right font-bold text-os-text text-sm">{ad.inbox}</td>
                       <td className="px-3 py-3 text-right"><span className={cpiColor}>{thb(ad.cpi)}</span></td>
-                      <td className="px-3 py-3 text-right text-purple-400 font-bold text-sm">{ad.leads || "—"}</td>
-                      <td className="px-3 py-3 text-right text-orange-400/80 font-medium">{ad.leads > 0 ? thb(ad.spend / ad.leads) : "—"}</td>
+                      <td className="px-3 py-3 text-right text-os-text font-bold text-sm">{ad.leads || "—"}</td>
+                      <td className="px-3 py-3 text-right text-os-text/80 font-medium">{ad.leads > 0 ? thb(ad.spend / ad.leads) : "—"}</td>
                       <td className="px-3 py-3 text-right">
                         {ad.convRate > 0 ? (
-                          <span className="text-[10px] px-2 py-1 rounded-lg bg-emerald-500/10 text-emerald-400 font-bold border border-emerald-500/20">{pct(ad.convRate)}</span>
-                        ) : <span className="text-foreground-muted/30 text-xs">—</span>}
+                          <span className="text-[10px] px-2 py-1 rounded-lg bg-os-lime/10 text-os-lime font-bold border border-os-lime/20">{pct(ad.convRate)}</span>
+                        ) : <span className="text-os-muted/30 text-xs">—</span>}
                       </td>
                     </tr>
                   );
@@ -620,13 +619,13 @@ export default function PageDetailPage() {
           <div className="relative z-10 max-w-3xl w-full mx-4 animate-fade-in" onClick={e => e.stopPropagation()}>
             {/* Close button */}
             <button onClick={() => setLightbox(null)}
-              className="absolute -top-12 right-0 flex items-center gap-1.5 text-white/60 hover:text-white transition-colors text-sm">
+              className="absolute -top-12 right-0 flex items-center gap-1.5 text-os-muted hover:text-os-text transition-colors text-sm">
               <X size={16} /> ปิด
             </button>
 
             {/* Image */}
-            <div className="rounded-2xl overflow-hidden border border-border/30 shadow-2xl shadow-black/50">
-              <img src={lightbox.url} alt={lightbox.name} className="w-full h-auto max-h-[80vh] object-contain bg-navy-950" />
+            <div className="rounded-2xl overflow-hidden border border-border/30 shadow-black/50">
+              <img src={lightbox.url} alt={lightbox.name} className="w-full h-auto max-h-[80vh] object-contain bg-os-bg" />
             </div>
 
             {/* Info bar */}
@@ -634,16 +633,16 @@ export default function PageDetailPage() {
               {lightbox.mediaType && (
                 <span className={`text-xs font-bold px-2 py-0.5 rounded-full ${
                   lightbox.mediaType === "video"
-                    ? "bg-purple-500/20 text-purple-300 border border-purple-500/30"
-                    : "bg-blue-500/20 text-blue-300 border border-blue-500/30"
+                    ? "bg-os-violet/20 text-os-violet border border-os-violet/30"
+                    : "bg-blue-500/20 text-blue-300 border border-white/[0.06]"
                 }`}>
                   {lightbox.mediaType === "video" ? "🎬 Video" : "📷 Image"}
                 </span>
               )}
-              <p className="text-sm font-semibold text-white whitespace-normal break-words flex-1" title={lightbox.name}>{lightbox.name}</p>
-              <span className="text-xs text-gold-400 font-bold">{thb(lightbox.spend)}</span>
-              <span className="text-xs text-blue-400">Inbox: {lightbox.inbox}</span>
-              <span className="text-xs text-foreground-muted">CPI: {thb(lightbox.cpi)}</span>
+              <p className="text-sm font-semibold text-os-text whitespace-normal break-words flex-1" title={lightbox.name}>{lightbox.name}</p>
+              <span className="text-xs text-os-lime font-bold">{thb(lightbox.spend)}</span>
+              <span className="text-xs text-os-text">Inbox: {lightbox.inbox}</span>
+              <span className="text-xs text-os-muted">CPI: {thb(lightbox.cpi)}</span>
             </div>
           </div>
         </div>

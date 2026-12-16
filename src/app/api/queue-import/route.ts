@@ -56,6 +56,8 @@ export async function POST(req: NextRequest) {
     await prisma.$executeRaw(Prisma.sql`DELETE FROM "ContactKey" WHERE source = 'queue' AND "refId" IN (${Prisma.join(old.map(o => o.id))})`);
     await prisma.queueBooking.deleteMany({ where: { id: { in: old.map(o => o.id) } } });
   }
+  // Money from the sheet goes to SaleRecord as source "queue_sheet", so real bills or POS can sit beside it later.
+  if (old.length) await prisma.saleRecord.deleteMany({ where: { source: "queue_sheet", refId: { in: old.map(o => o.id) } } });
   const seen = new Set<string>();
   const unique = clean.filter(r => (seen.has(r.id) ? false : (seen.add(r.id), true)));
   for (let i = 0; i < unique.length; i += 1000) {
@@ -63,6 +65,13 @@ export async function POST(req: NextRequest) {
       data: unique.slice(i, i + 1000).map(({ phone: _p, fbName: _n, ...r }) => r), // eslint-disable-line @typescript-eslint/no-unused-vars
     });
   }
+  const sales = unique.flatMap(r => {
+    const date = r.apptDate ?? `${r.yearMonth}-01`;
+    return ([["deposit", r.deposit], ["price", r.price]] as const)
+      .filter(([, v]) => v != null && v > 0)
+      .map(([kind, amount]) => ({ id: `queue_sheet|${kind}|${r.id}`.slice(0, 240), source: "queue_sheet", kind, clinicKey, refId: r.id, date, amount: amount!, service: r.service }));
+  });
+  for (let i = 0; i < sales.length; i += 1000) await prisma.saleRecord.createMany({ data: sales.slice(i, i + 1000), skipDuplicates: true });
   let keys = 0;
   for (const r of unique) {
     const at = Date.parse(`${r.apptDate ?? `${r.yearMonth}-01`}T12:00:00+07:00`);
@@ -70,5 +79,5 @@ export async function POST(req: NextRequest) {
       { kind: "phone", value: r.phone, at }, { kind: "name", value: r.fbName, at },
     ]);
   }
-  return NextResponse.json({ clinicKey, months, bookings: unique.length, keys, replaced: old.length });
+  return NextResponse.json({ clinicKey, months, bookings: unique.length, sales: sales.length, keys, replaced: old.length });
 }
