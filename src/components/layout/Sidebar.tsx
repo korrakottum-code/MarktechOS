@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams, useRouter } from "next/navigation";
-import { ChevronLeft, ChevronRight, X, LayoutDashboard, Search, CheckSquare, Users, EyeOff, Eye, ArrowRightLeft } from "lucide-react";
+import { ChevronLeft, ChevronRight, X, LayoutDashboard, Search, CheckSquare, Users, EyeOff, Eye, ArrowRightLeft, Route } from "lucide-react";
 import { useAuthSession } from "@/lib/use-auth-session";
 import { canAccessPath, isClientRole } from "@/lib/auth/permissions";
 import { useExcludedPages } from "@/lib/use-excluded-pages";
@@ -37,8 +37,9 @@ export default function Sidebar({
   const [showExcluded, setShowExcluded] = useState(false);
 
   const urlPages = searchParams.get("pages");
-  // Page selection stays on the comparison page; everywhere else it filters the overview.
-  const filterBase = pathname === "/compare" ? "/compare" : "/";
+  // Page selection stays on the comparison and journey pages; everywhere else it filters the overview.
+  const keepsSelection = pathname === "/compare" || pathname === "/journey";
+  const filterBase = keepsSelection ? pathname : "/";
   const selectedPages = new Set(urlPages ? urlPages.split(",") : []);
 
   useEffect(() => {
@@ -163,7 +164,7 @@ export default function Sidebar({
         {!(isClient && pages.length <= 1) && (
         <button
           onClick={() => {
-            if (pathname === "/compare") router.push("/");
+            if (keepsSelection) router.push("/");
             else clearPages();
             if (mobileOpen) onCloseMobile();
           }}
@@ -198,6 +199,25 @@ export default function Sidebar({
           >
             <ArrowRightLeft size={20} className={`shrink-0 ${pathname === "/compare" ? "text-gold-400" : "text-foreground-muted group-hover:text-foreground"}`} />
             {(!collapsed || mobileOpen) && <span className="truncate">เทียบเดือน</span>}
+          </Link>
+        )}
+
+        {/* Customer journeys — staff only (keeps the sidebar's page selection) */}
+        {user && !isClient && (
+          <Link
+            href={`/journey${selectedPages.size ? `?pages=${Array.from(selectedPages).join(",")}` : ""}`}
+            onClick={() => { if (mobileOpen) onCloseMobile(); }}
+            className={`w-full relative group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition-all duration-200 ${
+              (!collapsed || mobileOpen) ? "" : "justify-center"
+            } ${
+              pathname === "/journey"
+                ? "bg-gradient-to-r from-gold-500/15 to-transparent text-gold-400 border border-gold-500/20"
+                : "text-foreground-muted hover:bg-navy-800 hover:text-foreground"
+            }`}
+            title={collapsed && !mobileOpen ? "เส้นทางลูกค้า" : undefined}
+          >
+            <Route size={20} className={`shrink-0 ${pathname === "/journey" ? "text-gold-400" : "text-foreground-muted group-hover:text-foreground"}`} />
+            {(!collapsed || mobileOpen) && <span className="truncate">เส้นทางลูกค้า</span>}
           </Link>
         )}
 
