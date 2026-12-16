@@ -4,7 +4,6 @@ import { Suspense, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { AlertTriangle, Info, Loader2, Route } from "lucide-react";
 import { ResponsiveContainer, Sankey, Tooltip } from "recharts";
-import MarkTechDatePicker from "@/components/ui/DatePicker";
 
 // ── Types (mirror /api/journey) ──────────────────────────────────────────────
 interface Stats {
@@ -91,7 +90,7 @@ function FlowNode(props: NodeProps & { total: number }) {
         y={y + height / 2}
         textAnchor={labelLeft ? "end" : "start"}
         dominantBaseline="middle"
-        className="fill-foreground"
+        className="fill-os-text"
         style={{ fontSize: 13 }}
       >
         {payload.name} · {num(value)} ({pct(div(value, total))})
@@ -102,7 +101,7 @@ function FlowNode(props: NodeProps & { total: number }) {
 
 function JourneyFlow({ s }: { s: Stats }) {
   const data = useMemo(() => buildFlow(s), [s]);
-  if (data.links.length === 0) return <p className="text-sm text-foreground-muted">ยังไม่มีข้อมูลในช่วงนี้</p>;
+  if (data.links.length === 0) return <p className="text-sm text-os-muted">ยังไม่มีข้อมูลในช่วงนี้</p>;
   return (
     <div className="h-[380px]">
       <ResponsiveContainer width="100%" height="100%">
@@ -125,9 +124,9 @@ function JourneyFlow({ s }: { s: Stats }) {
 // ── Small building blocks ────────────────────────────────────────────────────
 function Card({ title, children, note }: { title: string; children: React.ReactNode; note?: string }) {
   return (
-    <div className="bg-navy-900 border border-border rounded-2xl p-5">
-      <h3 className="text-base font-bold text-foreground">{title}</h3>
-      {note && <p className="text-[13px] text-foreground-muted mt-1">{note}</p>}
+    <div className="bg-os-card border border-white/[0.06] rounded-2xl p-5">
+      <h3 className="text-base font-bold text-os-text">{title}</h3>
+      {note && <p className="text-[13px] text-os-muted mt-1">{note}</p>}
       <div className="mt-4">{children}</div>
     </div>
   );
@@ -139,12 +138,12 @@ function Bars({ rows }: { rows: { label: string; value: number; sub?: string }[]
     <div className="space-y-2">
       {rows.map(r => (
         <div key={r.label} className="grid grid-cols-[120px_1fr_auto] items-center gap-3 text-sm">
-          <span className="text-foreground-muted">{r.label}</span>
-          <div className="h-2.5 rounded-full bg-navy-800 overflow-hidden">
-            <div className="h-full rounded-full bg-gold-400" style={{ width: `${(r.value / max) * 100}%` }} />
+          <span className="text-os-muted">{r.label}</span>
+          <div className="h-2.5 rounded-full bg-os-raised overflow-hidden">
+            <div className="h-full rounded-full bg-os-lime" style={{ width: `${(r.value / max) * 100}%` }} />
           </div>
-          <span className="text-foreground whitespace-nowrap text-right min-w-[110px]">
-            {num(r.value)}{r.sub && <span className="text-foreground-muted"> · {r.sub}</span>}
+          <span className="text-os-text whitespace-nowrap text-right min-w-[110px]">
+            {num(r.value)}{r.sub && <span className="text-os-muted"> · {r.sub}</span>}
           </span>
         </div>
       ))}
@@ -180,11 +179,11 @@ function PageTable({ rows }: { rows: PageRow[] }) {
     <div className="overflow-x-auto">
       <table className="w-full text-left">
         <thead>
-          <tr className="border-b border-border">
-            <th onClick={() => toggle("name")} className="px-3 py-2.5 text-[13px] font-bold text-foreground-muted min-w-[180px] cursor-pointer select-none hover:text-foreground">เพจ{arrow("name")}</th>
+          <tr className="border-b border-white/[0.06]">
+            <th onClick={() => toggle("name")} className="px-3 py-2.5 text-[13px] font-bold text-os-muted min-w-[180px] cursor-pointer select-none hover:text-os-text">เพจ{arrow("name")}</th>
             {PAGE_COLS.map(c => (
               <th key={c.key} title={c.hint} onClick={() => toggle(c.key)}
-                className={`px-3 py-2.5 text-[13px] font-bold text-right whitespace-nowrap cursor-pointer select-none hover:text-foreground ${sort.key === c.key ? "text-gold-400" : "text-foreground-muted"}`}>
+                className={`px-3 py-2.5 text-[13px] font-bold text-right whitespace-nowrap cursor-pointer select-none hover:text-os-text ${sort.key === c.key ? "text-os-lime" : "text-os-muted"}`}>
                 {c.label}{arrow(c.key)}
               </th>
             ))}
@@ -192,8 +191,8 @@ function PageTable({ rows }: { rows: PageRow[] }) {
         </thead>
         <tbody>
           {sorted.map(r => (
-            <tr key={r.pageId} className="border-b border-border/50 hover:bg-navy-800/40">
-              <td className="px-3 py-2.5 text-sm font-semibold text-foreground max-w-[260px] truncate" title={r.pageName}>{r.pageName}</td>
+            <tr key={r.pageId} className="border-b border-white/[0.04] hover:bg-white/[0.02]">
+              <td className="px-3 py-2.5 text-sm font-semibold text-os-text max-w-[260px] truncate" title={r.pageName}>{r.pageName}</td>
               {PAGE_COLS.map(c => <td key={c.key} className="px-3 py-2.5 text-sm text-right whitespace-nowrap">{c.fmt(c.get(r))}</td>)}
             </tr>
           ))}
@@ -203,14 +202,28 @@ function PageTable({ rows }: { rows: PageRow[] }) {
   );
 }
 
+
+// ── Date presets ────────────────────────────────────────────────────────────
+type PresetKey = "7d" | "30d" | "thisMonth" | "lastMonth";
+const PRESETS: { key: PresetKey; label: string }[] = [
+  { key: "7d", label: "7 วัน" }, { key: "30d", label: "30 วัน" },
+  { key: "thisMonth", label: "เดือนนี้" }, { key: "lastMonth", label: "ตั้งแต่เดือนก่อน" },
+];
+function presetRange(k: PresetKey): { start: Date; end: Date } {
+  const end = new Date();
+  const y = end.getFullYear(), m = end.getMonth();
+  if (k === "7d") return { start: new Date(end.getTime() - 6 * 86400_000), end };
+  if (k === "30d") return { start: new Date(end.getTime() - 29 * 86400_000), end };
+  if (k === "thisMonth") return { start: new Date(y, m, 1), end };
+  return { start: new Date(y, m - 1, 1), end };
+}
+
 // ── Page ─────────────────────────────────────────────────────────────────────
 function JourneyContent() {
   const searchParams = useSearchParams();
   const pages = searchParams.get("pages") ?? "";
-  const [range, setRange] = useState(() => {
-    const end = new Date();
-    return { start: new Date(end.getFullYear(), end.getMonth() - 1, 1), end };
-  });
+  const [preset, setPreset] = useState<PresetKey>("lastMonth");
+  const range = useMemo(() => presetRange(preset), [preset]);
   const [result, setResult] = useState<{ key: string; data: JourneyData | null; error: string | null } | null>(null);
 
   const since = iso(range.start), until = iso(range.end);
@@ -244,20 +257,32 @@ function JourneyContent() {
   ] : [];
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-foreground flex items-center gap-2"><Route size={20} className="text-gold-400" /> เส้นทางลูกค้า</h1>
-          <p className="text-sm text-foreground-muted mt-1">
-            ลูกค้าที่ทักครั้งแรกในช่วงที่เลือก เริ่มจากอะไร ไปต่อยังไง และจบยังไง (นับผลจนถึงวันนี้)
-            {pages && " · เฉพาะเพจที่เลือกในแถบซ้าย"}
-          </p>
+    <div className="mx-auto max-w-[1400px] space-y-6">
+      <div className="relative overflow-hidden rounded-[20px] bg-gradient-to-br from-os-card via-os-card to-os-panel p-6 ring-1 ring-white/[0.06] lg:p-7">
+        <div className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full bg-os-violet/10 blur-3xl" />
+        <div className="relative flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
+          <div>
+            <p className="inline-flex items-center gap-1.5 rounded-full bg-white/[0.06] px-3 py-1 text-[12px] text-os-muted">
+              <Route size={12} className="text-os-lime" /> {pages ? "เฉพาะเพจที่เลือก" : "ทุกเพจ"}
+            </p>
+            <h1 className="mt-3 text-[28px] font-bold tracking-tight text-os-text">เส้นทางลูกค้า</h1>
+            <p className="mt-1 max-w-xl text-sm text-os-muted">
+              ลูกค้าที่ทักครั้งแรกในช่วงที่เลือก เริ่มจากอะไร ไปต่อยังไง และจบยังไง (นับผลจนถึงวันนี้)
+            </p>
+          </div>
+          <div className="flex w-fit flex-wrap gap-1 rounded-2xl bg-white/[0.03] p-1 ring-1 ring-white/[0.06]">
+            {PRESETS.map(p => (
+              <button key={p.key} onClick={() => setPreset(p.key)}
+                className={`rounded-xl px-3.5 py-2 text-[13px] font-medium transition ${preset === p.key ? "bg-os-lime text-os-bg" : "text-os-muted hover:text-os-text"}`}>
+                {p.label}
+              </button>
+            ))}
+          </div>
         </div>
-        <MarkTechDatePicker mode="range" value={range} onChange={(v: { start: Date; end: Date }) => v?.start && v?.end && setRange(v)} />
       </div>
 
       {error && <div className="p-4 rounded-xl border border-rose-500/30 bg-rose-500/10 text-base text-rose-300">{error}</div>}
-      {loading && !data && <div className="flex items-center gap-2 text-foreground-muted text-base"><Loader2 size={16} className="animate-spin" /> กำลังโหลด…</div>}
+      {loading && !data && <div className="flex items-center gap-2 text-os-muted text-base"><Loader2 size={16} className="animate-spin" /> กำลังโหลด…</div>}
 
       {data && s && (
         <div className={`space-y-6 ${loading ? "opacity-60 transition-opacity" : ""}`}>
@@ -273,10 +298,10 @@ function JourneyContent() {
 
           <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
             {kpis.map(k => (
-              <div key={k.label} className="rounded-2xl border border-border bg-navy-900 px-4 py-3">
-                <p className="text-[13px] text-foreground-muted font-medium">{k.label}</p>
-                <p className="text-2xl font-bold text-gold-400 leading-tight">{k.value}</p>
-                <p className="text-[13px] text-foreground-muted">{k.sub}</p>
+              <div key={k.label} className="rounded-2xl border border-white/[0.06] bg-os-card px-4 py-3">
+                <p className="text-[13px] text-os-muted font-medium">{k.label}</p>
+                <p className="mt-1 text-[26px] font-bold leading-tight text-os-text">{k.value}</p>
+                <p className="text-[13px] text-os-muted">{k.sub}</p>
               </div>
             ))}
           </div>
@@ -314,24 +339,24 @@ function JourneyContent() {
                     <div key={h} className="flex-1 flex flex-col items-center justify-end h-full"
                       title={`${h}:00 · ${num(row?.customers ?? 0)} คน · ปิด ${pct(rate)}`}>
                       <div className="w-full rounded-t bg-emerald-400/80" style={{ height: `${Number.isFinite(rate) ? (rate / max) * 100 : 0}%` }} />
-                      {h % 3 === 0 && <span className="text-[10px] text-foreground-muted mt-1">{h}</span>}
+                      {h % 3 === 0 && <span className="text-[10px] text-os-muted mt-1">{h}</span>}
                     </div>
                   );
                 })}
               </div>
-              <p className="text-[13px] text-foreground-muted mt-2">ความสูง = %ปิด ชี้ที่แท่งเพื่อดูจำนวนคน</p>
+              <p className="text-[13px] text-os-muted mt-2">ความสูง = %ปิด ชี้ที่แท่งเพื่อดูจำนวนคน</p>
             </Card>
           </div>
 
-          <div className="bg-navy-900 border border-border rounded-2xl overflow-hidden">
+          <div className="bg-os-card border border-white/[0.06] rounded-2xl overflow-hidden">
             <div className="p-5 pb-3">
-              <h3 className="text-base font-bold text-foreground">แยกตามเพจ</h3>
-              <p className="text-[13px] text-foreground-muted mt-1">กดหัวคอลัมน์เพื่อเรียง · ชี้ที่หัวคอลัมน์เพื่อดูความหมาย</p>
+              <h3 className="text-base font-bold text-os-text">แยกตามเพจ</h3>
+              <p className="text-[13px] text-os-muted mt-1">กดหัวคอลัมน์เพื่อเรียง · ชี้ที่หัวคอลัมน์เพื่อดูความหมาย</p>
             </div>
             <PageTable rows={data.byPage} />
           </div>
 
-          <div className="text-[13px] text-foreground-muted space-y-1 flex gap-2">
+          <div className="text-[13px] text-os-muted space-y-1 flex gap-2">
             <Info size={14} className="shrink-0 mt-0.5" />
             <div>
               <p>• ลูกค้า 1 คน = ห้องแชท 1 ห้องในเพจ 1 เพจ คนเดียวทักหลายเพจจะนับแยกกัน</p>
@@ -347,7 +372,7 @@ function JourneyContent() {
 
 export default function JourneyPage() {
   return (
-    <Suspense fallback={<div className="text-foreground-muted text-base">Loading...</div>}>
+    <Suspense fallback={<div className="text-os-muted text-base">Loading...</div>}>
       <JourneyContent />
     </Suspense>
   );
