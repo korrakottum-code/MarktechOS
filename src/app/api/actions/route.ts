@@ -237,7 +237,10 @@ export async function GET() {
       todo: ["เช็ก cron sync-chats และ token ของ Pancake"],
     });
   }
-  for (const s of syncStates.filter(s => s.lastError)) {
+  // Pages without the admin service have no Pancake package on purpose; Pancake
+  // answers "subscription expired" for them. They use Meta's chat counts instead.
+  const noPackage = (e: string | null) => !!e && /หมดอายุ|expired/i.test(e);
+  for (const s of syncStates.filter(s => s.lastError && !noPackage(s.lastError))) {
     items.push({
       id: `chaterr-${s.pageId}`, level: "today", area: "data", who: "tech", due: "ภายในวันนี้",
       pageId: s.pageId, pageName: pageName(s.pageId), title: "ดึงแชทของเพจนี้ไม่ได้",
