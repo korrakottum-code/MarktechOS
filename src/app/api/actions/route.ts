@@ -253,7 +253,7 @@ export async function GET() {
   const chatsOf = new Map(chatRows.map(r => [r.pageId, r.n7]));
   for (const [pageId, m] of daily) {
     const last7 = tenDays.slice(3).map(d => m.get(d) ?? { spend: 0, inbox: 0, impressions: 0, clicks: 0 });
-    const spend7 = last7.reduce((a, d) => a + d.spend, 0), metaChats = last7.reduce((a, d) => a + d.inbox, 0);
+    const metaChats = last7.reduce((a, d) => a + d.inbox, 0);
     const odd = last7.some(d => (d.spend > 0 && d.impressions === 0) || d.clicks > d.impressions || d.inbox > d.clicks * 5 + 50);
     if (odd) {
       items.push({
