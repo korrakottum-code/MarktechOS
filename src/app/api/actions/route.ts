@@ -237,10 +237,7 @@ export async function GET() {
       todo: ["เช็ก cron sync-chats และ token ของ Pancake"],
     });
   }
-  // A page whose Pancake subscription lapsed is an ads-only page now: its chat
-  // counts come from Meta (chats started from ads), so it isn't a fault.
-  const lapsed = (e: string | null) => !!e && /หมดอายุ|expired/i.test(e);
-  for (const s of syncStates.filter(s => s.lastError && !lapsed(s.lastError))) {
+  for (const s of syncStates.filter(s => s.lastError)) {
     items.push({
       id: `chaterr-${s.pageId}`, level: "today", area: "data", who: "tech", due: "ภายในวันนี้",
       pageId: s.pageId, pageName: pageName(s.pageId), title: "ดึงแชทของเพจนี้ไม่ได้",
@@ -249,7 +246,7 @@ export async function GET() {
     });
   }
   // ── Data quality: numbers that can't be right, and pages we can't see chats for ──
-  const synced = new Set(syncStates.filter(s => !lapsed(s.lastError)).map(s => s.pageId));
+  const synced = new Set(syncStates.filter(s => !s.lastError).map(s => s.pageId));
   const chatsOf = new Map(chatRows.map(r => [r.pageId, r.n7]));
   for (const [pageId, m] of daily) {
     const last7 = tenDays.slice(3).map(d => m.get(d) ?? { spend: 0, inbox: 0, impressions: 0, clicks: 0 });
