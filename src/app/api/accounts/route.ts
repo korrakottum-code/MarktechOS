@@ -25,7 +25,7 @@ export interface AccountRow {
   inbox28: number; inboxPrev: number; inboxPct: number | null;
   spend28: number; leads28: number; leadsPrev: number;
   yLeads: number; yCpl: number | null;
-  leadSrc: "pancake" | "meta";         // Pancake (customer gave a phone or booked) when the page syncs, else Meta's lead count
+  leadSrc: "pancake" | "meta";         // 28-day leads: Pancake ad chats where the customer gave a phone or booked (when the page syncs), else Meta. Yesterday is always Meta.
   weeks: number[];                     // chats per day, 4 weeks oldest → newest
   cpiPrev: number | null; cpiLast: number | null; cpiPct: number | null;
   daily: { inbox: number; spend: number }[]; // 28 days, oldest → newest
@@ -61,7 +61,7 @@ export async function GET() {
     prisma.$queryRaw<{ pageId: string; date: string; leads: number }[]>(Prisma.sql`
       SELECT "pageId", date, COUNT(*) FILTER (WHERE "phoneGiven" OR closed)::float AS leads
       FROM "ChatEpisode"
-      WHERE date BETWEEN ${prevStart} AND ${end} ${pageAnd}
+      WHERE date BETWEEN ${prevStart} AND ${end} AND "adId" <> '' ${pageAnd}
       GROUP BY "pageId", date
     `),
     prisma.chatSyncState.findMany({ select: { pageId: true, lastError: true } }),
@@ -96,7 +96,9 @@ export async function GET() {
     const leadOn = (d: string) => (pc ? pc.get(d) ?? 0 : p.cur.get(d)?.leads ?? 0);
     const leads28 = days.reduce((s, d) => s + leadOn(d), 0);
     const leadsPrev = pc ? [...pc].filter(([d]) => d < start).reduce((s, [, n]) => s + n, 0) : p.prevLeads;
-    const yLeads = leadOn(end);
+    // Yesterday from Meta: a Pancake chat often gives its phone a day or two
+    // later, so yesterday's Pancake count is still growing in the morning.
+    const yLeads = p.cur.get(end)?.leads ?? 0;
     const weeks = [0, 1, 2, 3].map(w => sum(w * 7, w * 7 + 7, "inbox") / 7);
     const i3 = sum(0, 21, "inbox"), s3 = sum(0, 21, "spend");
     const i1 = sum(21, 28, "inbox"), s1 = sum(21, 28, "spend");
