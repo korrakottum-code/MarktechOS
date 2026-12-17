@@ -8,6 +8,10 @@
       "schedule": "0 3 * * *"
     },
     {
+      "path": "/api/cron/sync-ads",
+      "schedule": "30 17 * * *"
+    },
+    {
       "path": "/api/cron/sync-ads-backfill",
       "schedule": "30 3 * * *"
     },

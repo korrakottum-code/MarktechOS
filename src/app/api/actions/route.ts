@@ -73,7 +73,10 @@ export async function GET() {
   const chat35 = addDays(today, -35);
 
   const fast0 = addDays(day, -9);
-  const [adsRows, chatRows, syncStates, lastAdsRun, names, owners, dailyRows] = await Promise.all([
+  // Yesterday counts as synced only when a full run (not a one-account manual
+  // sync) covering it finished after the day ended in Bangkok.
+  const dayEnd = new Date(`${today}T00:00:00+07:00`);
+  const [adsRows0, chatRows, syncStates, lastAdsRun, names, owners, dailyRows0, ySync] = await Promise.all([
     prisma.$queryRaw<{ pageId: string; pageName: string; s0: number; i0: number; s7: number; i7: number }[]>(Prisma.sql`
       SELECT "pageId", MAX("pageName") AS "pageName",
         COALESCE(SUM(spend) FILTER (WHERE date = ${day}), 0)::float          AS s0,
@@ -97,7 +100,7 @@ export async function GET() {
       GROUP BY "pageId"
     `),
     prisma.chatSyncState.findMany(allowedPages ? { where: { pageId: { in: allowedPages } } } : undefined),
-    prisma.adsSyncRun.findFirst({ where: { status: "completed" }, orderBy: { completedAt: "desc" } }),
+    prisma.adsSyncRun.findFirst({ where: { status: "completed", accountsTotal: { gte: 10 } }, orderBy: { completedAt: "desc" } }),
     prisma.pageNameCache.findMany(),
     prisma.pageOwner.findMany(allowedPages ? { where: { pageId: { in: allowedPages } } } : undefined),
     prisma.$queryRaw<{ pageId: string; date: string; spend: number; inbox: number; impressions: number; clicks: number }[]>(Prisma.sql`
@@ -107,11 +110,17 @@ export async function GET() {
       WHERE date BETWEEN ${fast0} AND ${day} AND "pageId" <> '' ${pageAnd}
       GROUP BY "pageId", date
     `),
+    prisma.adsSyncRun.findFirst({ where: { status: "completed", accountsTotal: { gte: 10 }, since: { lte: day }, until: { gte: day }, completedAt: { gte: dayEnd } } }),
   ]);
+  // Without yesterday's numbers every page looks like it stopped: skip the ads
+  // rules and raise one data task instead.
+  const ySynced = !!ySync;
+  const adsRows = ySynced ? adsRows0 : [];
+  const dailyRows = ySynced ? dailyRows0 : [];
   const ownerOf = new Map(owners.map(o => [o.pageId, o.owner]));
 
   const nameOf = new Map(names.map(n => [n.pageId, n.pageName]));
-  for (const r of adsRows) if (r.pageName && !nameOf.has(r.pageId)) nameOf.set(r.pageId, r.pageName);
+  for (const r of adsRows0) if (r.pageName && !nameOf.has(r.pageId)) nameOf.set(r.pageId, r.pageName);
   const pageName = (id: string) => nameOf.get(id) || id;
   const items: Omit<ActionItem, "owner">[] = [];
 
@@ -276,6 +285,14 @@ export async function GET() {
     }
   }
 
+  if (!ySynced) {
+    items.push({
+      id: `adsyday-${day}`, level: "urgent", area: "data", who: "tech", due: "ทันที",
+      pageId: "", pageName: "ทุกบัญชี", title: "ยังไม่ได้ดึงแอดของเมื่อวานให้ครบ งานเรื่องแอดวันนี้จึงยังไม่ขึ้น",
+      evidence: `ยังไม่มีรอบดึงแอดทุกบัญชีที่ครอบวันที่ ${day} หลังจบวัน`,
+      todo: ["เช็ก token ของ Meta", "กด Sync ในหน้าตั้งค่า หรือรอรอบดึงถัดไป"],
+    });
+  }
   const adsDone = lastAdsRun?.completedAt ?? null;
   if (!adsDone || now.getTime() - adsDone.getTime() > RULES.adsSyncStaleHours * 3600_000) {
     items.push({
