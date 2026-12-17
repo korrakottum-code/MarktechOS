@@ -3,11 +3,13 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/server/prisma";
 import { AuthenticationError, getPageAccessForCurrentUser } from "@/lib/server/allowed-pages";
 
-// ── GET /api/journey?since=YYYY-MM-DD&until=YYYY-MM-DD&pages=a,b ─────────────
+// ── GET /api/journey?since=&until=&pages=a,b&owner=&source=ad|organic&ad= ──────
 // Customer journeys across every page, from Pancake chat episodes (ChatEpisode).
 // One customer = one Pancake conversation (convHash) on one page. A customer is
 // counted in the range when their FIRST episode starts in it; what happened
 // afterwards (returns, closes) is counted up to today, even past `until`.
+// owner: only pages that person looks after. source / ad: how the FIRST chat
+// started (from any ad, on their own, or from one ad).
 
 export const dynamic = "force-dynamic";
 
@@ -48,6 +50,9 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "Invalid since/until" }, { status: 400 });
   }
   const requested = (sp.get("pages") ?? "").split(",").filter(Boolean);
+  const owner = (sp.get("owner") ?? "").trim();
+  const source = sp.get("source") ?? "";
+  const ad = sp.get("ad") ?? "";
 
   let allowedPages: string[] | null;
   try {
@@ -56,13 +61,30 @@ export async function GET(req: NextRequest) {
     if (err instanceof AuthenticationError) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     throw err;
   }
-  const pageFilter = requested.length
+  let pageFilter = requested.length
     ? (allowedPages ? requested.filter(p => allowedPages!.includes(p)) : requested)
     : allowedPages;
   if (pageFilter && pageFilter.length === 0) {
     return NextResponse.json({ error: "No accessible pages" }, { status: 403 });
   }
-  const pageSql = pageFilter ? Prisma.sql`WHERE "pageId" IN (${Prisma.join(pageFilter)})` : Prisma.empty;
+
+  // People who look after pages this user can see, for the owner menu.
+  const ownerRows = await prisma.pageOwner.findMany({
+    where: { owner: { not: "" }, ...(allowedPages ? { pageId: { in: allowedPages } } : {}) },
+  });
+  const owners = [...new Set(ownerRows.map(r => r.owner))].sort((a, b) => a.localeCompare(b, "th"));
+  if (owner) {
+    const mine = ownerRows.filter(r => r.owner === owner).map(r => r.pageId);
+    pageFilter = pageFilter ? pageFilter.filter(p => mine.includes(p)) : mine;
+  }
+  const pageSql = pageFilter
+    ? Prisma.sql`WHERE "pageId" IN (${pageFilter.length ? Prisma.join(pageFilter) : Prisma.sql`NULL`})`
+    : Prisma.empty;
+  const firstSql = ad
+    ? Prisma.sql`AND (ARRAY_AGG("adId" ORDER BY "startedAt"))[1] = ${ad}`
+    : source === "ad" ? Prisma.sql`AND (ARRAY_AGG("adId" <> '' ORDER BY "startedAt"))[1]`
+    : source === "organic" ? Prisma.sql`AND NOT (ARRAY_AGG("adId" <> '' ORDER BY "startedAt"))[1]`
+    : Prisma.empty;
 
   // One row per customer, limited to customers whose first chat is in the range.
   const customersCte = Prisma.sql`
@@ -83,12 +105,23 @@ export async function GET(req: NextRequest) {
       FROM "ChatEpisode"
       ${pageSql}
       GROUP BY "convHash"
-      HAVING MIN("date") BETWEEN ${since} AND ${until}
+      HAVING MIN("date") BETWEEN ${since} AND ${until} ${firstSql}
     ), d AS (
       SELECT *, GREATEST(EXTRACT(EPOCH FROM (first_close_at - first_at)) / 3600, 0) AS h FROM c
     )`;
 
-  const [byPageRows, hourRows, syncStates] = await Promise.all([
+  // Ads that started a first chat in the range (ignores the source/ad choice), for the ad menu.
+  const adsPromise = prisma.$queryRaw<{ adId: string; adTitle: string; customers: number }[]>(Prisma.sql`
+    WITH f AS (
+      SELECT (ARRAY_AGG("adId" ORDER BY "startedAt"))[1] AS ad_id, (ARRAY_AGG("adTitle" ORDER BY "startedAt"))[1] AS ad_title
+      FROM "ChatEpisode" ${pageSql}
+      GROUP BY "convHash" HAVING MIN("date") BETWEEN ${since} AND ${until}
+    )
+    SELECT ad_id AS "adId", MAX(ad_title) AS "adTitle", COUNT(*)::int AS customers
+    FROM f WHERE ad_id <> '' GROUP BY ad_id ORDER BY customers DESC LIMIT 200
+  `);
+
+  const [byPageRows, hourRows, syncStates, adRows] = await Promise.all([
     prisma.$queryRaw<Record<string, unknown>[]>(Prisma.sql`
       ${customersCte}
       SELECT
@@ -128,6 +161,7 @@ export async function GET(req: NextRequest) {
       FROM d GROUP BY first_hour ORDER BY first_hour
     `),
     prisma.chatSyncState.findMany(pageFilter ? { where: { pageId: { in: pageFilter } } } : undefined),
+    adsPromise,
   ]);
 
   // The overall median can't be built from per-page medians, so compute it directly.
@@ -163,6 +197,8 @@ export async function GET(req: NextRequest) {
     range: { since, until },
     overall,
     byPage,
+    owners,
+    ads: adRows.map(a => ({ adId: a.adId, adTitle: a.adTitle || a.adId, customers: Number(a.customers) })),
     hours: hourRows.map(h => ({ hour: Number(h.hour), customers: Number(h.customers), closed: Number(h.closed) })),
     sync: {
       lastRunAt: lastRun?.toISOString() ?? null,

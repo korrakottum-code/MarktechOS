@@ -4,6 +4,8 @@ import { Suspense, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { AlertTriangle, Info, Loader2, Route } from "lucide-react";
 import { ResponsiveContainer, Sankey, Tooltip } from "recharts";
+import PagePicker from "@/components/agency/PagePicker";
+import { useMyName } from "@/lib/use-my-name";
 
 // ── Types (mirror /api/journey) ──────────────────────────────────────────────
 interface Stats {
@@ -20,6 +22,8 @@ interface JourneyData {
   overall: Stats;
   byPage: PageRow[];
   hours: { hour: number; customers: number; closed: number }[];
+  owners: string[];
+  ads: { adId: string; adTitle: string; customers: number }[];
   sync: { lastRunAt: string | null; stale: boolean; errors: string[] };
 }
 
@@ -220,6 +224,12 @@ function presetRange(k: PresetKey): { start: Date; end: Date } {
   return { start: new Date(y, m - 1, 1), end };
 }
 
+type SourceKey = "all" | "ad" | "organic";
+const SOURCES: { key: SourceKey; label: string }[] = [
+  { key: "all", label: "ทุกแชท" }, { key: "ad", label: "มาจากแอด" }, { key: "organic", label: "ทักเอง" },
+];
+const SELECT_CLS = "w-fit rounded-xl bg-os-card px-3 py-2.5 text-[13px] text-os-text outline-none ring-1 ring-white/[0.06] focus:ring-os-lime/50";
+
 // ── Page ─────────────────────────────────────────────────────────────────────
 function JourneyContent() {
   const searchParams = useSearchParams();
@@ -228,15 +238,26 @@ function JourneyContent() {
   const range = useMemo(() => presetRange(preset), [preset]);
   const [result, setResult] = useState<{ key: string; data: JourneyData | null; error: string | null } | null>(null);
 
+  const [ownerPick, setOwner] = useState<string | null>(null);
+  const [source, setSource] = useState<SourceKey>("all");
+  const [ad, setAd] = useState("");
+  const [owners, setOwners] = useState<string[]>([]);
+  // Open on the signed-in person's own pages when they look after any.
+  const me = useMyName(owners);
+  const owner = ownerPick ?? me ?? "";
+
   const since = iso(range.start), until = iso(range.end);
   const qs = new URLSearchParams({ since, until });
   if (pages) qs.set("pages", pages);
+  if (owner) qs.set("owner", owner);
+  if (ad) qs.set("ad", ad);
+  else if (source !== "all") qs.set("source", source);
   const key = qs.toString();
   useEffect(() => {
     const ctrl = new AbortController();
     fetch(`/api/journey?${key}`, { signal: ctrl.signal })
       .then(async r => { const j = await r.json(); if (!r.ok) throw new Error(j.error || `HTTP ${r.status}`); return j; })
-      .then(data => setResult({ key, data, error: null }))
+      .then((data: JourneyData) => { setResult({ key, data, error: null }); setOwners(data.owners ?? []); })
       .catch(e => { if (e.name !== "AbortError") setResult(prev => ({ key, data: prev?.data ?? null, error: e.message })); });
     return () => ctrl.abort();
   }, [key]);
@@ -266,6 +287,8 @@ function JourneyContent() {
           <div>
             <p className="inline-flex items-center gap-1.5 rounded-full bg-white/[0.06] px-3 py-1 text-[12px] text-os-muted">
               <Route size={12} className="text-os-lime" /> {pages ? "เฉพาะเพจที่เลือก" : "ทุกเพจ"}
+              {owner && ` · ${owner} ดูแล`}
+              {ad ? " · แอดที่เลือก" : source === "ad" ? " · มาจากแอด" : source === "organic" ? " · ทักเอง" : ""}
             </p>
             <h1 className="mt-3 text-[28px] font-bold tracking-tight text-os-text">เส้นทางลูกค้า</h1>
             <p className="mt-1 max-w-xl text-sm text-os-muted">
@@ -281,6 +304,31 @@ function JourneyContent() {
             ))}
           </div>
         </div>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2">
+        <PagePicker />
+        {owners.length > 0 && (
+          <select value={owner} onChange={e => setOwner(e.target.value)} className={SELECT_CLS}>
+            <option value="">ผู้ดูแล: ทุกคน</option>
+            {owners.map(p => <option key={p} value={p}>ผู้ดูแล: {p}</option>)}
+          </select>
+        )}
+        <div className="flex gap-1 rounded-xl bg-white/[0.03] p-1 ring-1 ring-white/[0.06]">
+          {SOURCES.map(o => (
+            <button key={o.key} onClick={() => { setSource(o.key); if (o.key !== "ad") setAd(""); }}
+              className={`rounded-lg px-3 py-1.5 text-[13px] font-medium transition ${source === o.key ? "bg-os-lime text-os-bg" : "text-os-muted hover:text-os-text"}`}>
+              {o.label}
+            </button>
+          ))}
+        </div>
+        {source === "ad" && (
+          <select value={ad} onChange={e => setAd(e.target.value)} className={`${SELECT_CLS} max-w-[360px] truncate`}>
+            <option value="">ทุกแอด</option>
+            {ad && !data?.ads.some(a => a.adId === ad) && <option value={ad}>{ad}</option>}
+            {(data?.ads ?? []).map(a => <option key={a.adId} value={a.adId}>{a.adTitle} ({num(a.customers)} คน)</option>)}
+          </select>
+        )}
       </div>
 
       {error && <div className="p-4 rounded-xl border border-rose-500/30 bg-rose-500/10 text-base text-rose-300">{error}</div>}
