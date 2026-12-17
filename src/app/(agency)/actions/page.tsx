@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { useMyName } from "@/lib/use-my-name";
 import Link from "next/link";
 import TaskLine from "@/components/agency/TaskLine";
 import { dueBucket, type TeamTask } from "@/lib/agency/tasks";
@@ -138,7 +139,7 @@ function TaskRow({ item, done, onToggle }: { item: ActionItem; done: boolean; on
 export default function ActionsPage() {
   const [result, setResult] = useState<{ data: ActionsData | null; error: string | null } | null>(null);
   const [who, setWho] = useState<Who | "all">("all");
-  const [person, setPerson] = useState<string>("all");
+  const [personPick, setPerson] = useState<string | null>(null);
   const [done, setDone] = useState<Record<string, boolean>>({});
   const [assigned, setAssigned] = useState<TeamTask[]>([]);
 
@@ -179,6 +180,9 @@ export default function ActionsPage() {
 
   const all = useMemo(() => data?.items ?? [], [data]);
   const people = useMemo(() => [...new Set([...all.map(i => i.owner), ...assigned.map(t => t.assignee)].filter((o): o is string => !!o))].sort(), [all, assigned]);
+  // Open on the signed-in person's own pages and tasks when their name is in the list.
+  const me = useMyName(people);
+  const person = personPick ?? me ?? "all";
   // Meeting tasks that need attention today: late, due today, or being worked on.
   const assignedNow = useMemo(() => assigned
     .filter(t => (t.status === "todo" || t.status === "doing") && (person === "all" || t.assignee === person))
