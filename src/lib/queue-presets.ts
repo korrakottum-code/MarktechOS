@@ -8,7 +8,7 @@ export const QUEUE_PRESETS: QueuePreset[] = [
   { name: "Carissa", words: ["carissa", "คาริสา"], pageIds: ["113118094749482", "341254989073855"] },
   { name: "De Nova", words: ["de nova", "denova", "เดอโนวา"], pageIds: ["1368247286362977"] },
   { name: "Bosong", words: ["bosong", "bo song", "โบซอง", "โบ ซอง"], pageIds: ["153437617859221", "169807306224261", "310131425526507"] },
-  { name: "The Wish", words: ["the wish", "thewish", "เดอะวิช"], pageIds: [] },
+  { name: "The Wish", words: ["the wish", "thewish", "เดอะวิช"], pageIds: ["117564438865058"] },
   { name: "NV Ubon", words: ["อุบล", "ubon"], pageIds: ["111486281974729", "111287218639555"] },
   { name: "NV Kantharalak", words: ["กันทรลักษ์", "kantharalak"], pageIds: ["495393380321780"] },
   { name: "NV Chumphae", words: ["ชุมแพ", "chumphae"], pageIds: ["383489631523107"] },
