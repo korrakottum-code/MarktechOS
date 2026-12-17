@@ -4,7 +4,7 @@ import { createHash } from "crypto";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/server/prisma";
 import { analyzeConversation, type ChatLine, type EpisodeState } from "@/lib/chat-close";
-import { extractPhones, normalizePhone, saveContactKeys, type ContactKind } from "@/lib/server/contact-hash";
+import { extractPhones, hashContact, normalizePhone, saveContactKeys, type ContactKind } from "@/lib/server/contact-hash";
 
 const API = "https://pages.fm/api/v1";
 /** Chats before this are not tracked (first run backfills from here). */
@@ -94,7 +94,20 @@ export function contactItems(conv: Conv, lines: { at: number; text: string }[]):
   return items;
 }
 
-async function processConversation(pageId: string, conv: Conv, token: string): Promise<number> {
+/** A phone seen in this many different chats of one page is the page's own number, not a customer's. */
+export const PAGE_PHONE_MIN_CHATS = 20;
+
+/** Hashes of the page's own phone numbers (the clinic number in its greeting and info templates). */
+export async function pagePhoneHashes(pageId: string): Promise<Set<string>> {
+  const rows = await prisma.$queryRaw<{ hash: string }[]>(Prisma.sql`
+    SELECT hash FROM "ContactKey"
+    WHERE source = 'chat' AND kind = 'phone' AND scope = ${pageId}
+    GROUP BY hash HAVING COUNT(DISTINCT "refId") >= ${PAGE_PHONE_MIN_CHATS}
+  `);
+  return new Set(rows.map(r => r.hash));
+}
+
+async function processConversation(pageId: string, conv: Conv, token: string, pagePhones: Set<string>): Promise<number> {
   const customerId = conv.customers?.[0]?.id;
   if (!customerId) return 0;
   const convHash = hashConv(conv.id);
@@ -150,6 +163,7 @@ async function processConversation(pageId: string, conv: Conv, token: string): P
   const changed = analyzeConversation({
     lines, adClicks, adTitles, convCreatedAt: ts(conv.inserted_at), existing,
     processedUntil, floor: CHAT_FLOOR, historyStart,
+    ignorePhone: pagePhones.size ? (p => pagePhones.has(hashContact("phone", p) ?? "")) : undefined,
   });
 
   for (const e of changed) {
@@ -174,6 +188,7 @@ export async function syncPageChats(page: { id: string; name: string }, token: s
   const cursor = state?.cursor.getTime() ?? CHAT_FLOOR;
   const result: PageSyncResult = { pageId: page.id, name: page.name, conversations: 0, episodes: 0, done: false };
   try {
+    const pagePhones = await pagePhoneHashes(page.id);
     // List conversations updated after the cursor (newest first from Pancake).
     const convs: Conv[] = [];
     let reachedCursor = false;
@@ -195,7 +210,7 @@ export async function syncPageChats(page: { id: string; name: string }, token: s
     for (let i = 0; i < convs.length; i += CONCURRENCY) {
       if (Date.now() > deadline) break;
       const batch = convs.slice(i, i + CONCURRENCY);
-      const counts = await Promise.all(batch.map(c => processConversation(page.id, c, token)));
+      const counts = await Promise.all(batch.map(c => processConversation(page.id, c, token, pagePhones)));
       result.conversations += batch.length;
       result.episodes += counts.reduce((a, b) => a + b, 0);
       newCursor = Math.max(newCursor, ...batch.map(c => ts(c.updated_at)));
