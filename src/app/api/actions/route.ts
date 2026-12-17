@@ -237,7 +237,10 @@ export async function GET() {
       todo: ["เช็ก cron sync-chats และ token ของ Pancake"],
     });
   }
-  for (const s of syncStates.filter(s => s.lastError)) {
+  // A page whose Pancake subscription lapsed is an ads-only page now: its chat
+  // counts come from Meta (chats started from ads), so it isn't a fault.
+  const lapsed = (e: string | null) => !!e && /หมดอายุ|expired/i.test(e);
+  for (const s of syncStates.filter(s => s.lastError && !lapsed(s.lastError))) {
     items.push({
       id: `chaterr-${s.pageId}`, level: "today", area: "data", who: "tech", due: "ภายในวันนี้",
       pageId: s.pageId, pageName: pageName(s.pageId), title: "ดึงแชทของเพจนี้ไม่ได้",
@@ -246,9 +249,8 @@ export async function GET() {
     });
   }
   // ── Data quality: numbers that can't be right, and pages we can't see chats for ──
-  const synced = new Set(syncStates.map(s => s.pageId));
+  const synced = new Set(syncStates.filter(s => !lapsed(s.lastError)).map(s => s.pageId));
   const chatsOf = new Map(chatRows.map(r => [r.pageId, r.n7]));
-  const noChat: { pageId: string; spend7: number }[] = [];
   for (const [pageId, m] of daily) {
     const last7 = tenDays.slice(3).map(d => m.get(d) ?? { spend: 0, inbox: 0, impressions: 0, clicks: 0 });
     const spend7 = last7.reduce((a, d) => a + d.spend, 0), metaChats = last7.reduce((a, d) => a + d.inbox, 0);
@@ -261,9 +263,7 @@ export async function GET() {
         todo: ["เทียบกับ Ads Manager วันเดียวกัน", "ถ้าไม่ตรงให้ sync แอดช่วงนั้นใหม่"],
       });
     }
-    if (spend7 >= RULES.noSpendMinAvg * 3 && !synced.has(pageId)) {
-      noChat.push({ pageId, spend7 });
-    } else if (synced.has(pageId) && metaChats >= 50) {
+    if (synced.has(pageId) && metaChats >= 50) {
       const pancake = chatsOf.get(pageId) ?? 0;
       if (pancake < metaChats * 0.5) {
         items.push({
@@ -274,16 +274,6 @@ export async function GET() {
         });
       }
     }
-  }
-
-  if (noChat.length) {
-    noChat.sort((a, b) => b.spend7 - a.spend7);
-    items.push({
-      id: `dq-nochat-${day}`, level: "today", area: "data", who: "tech", due: "ภายในสัปดาห์นี้",
-      pageId: "", pageName: `${noChat.length} เพจ`, title: "แอดวิ่งอยู่แต่ยังไม่ได้ดึงแชทจาก Pancake",
-      evidence: `ดูอัตราปิดและจับคู่คิวของเพจเหล่านี้ไม่ได้ เรียงจากใช้เงินมากสุด: ${noChat.slice(0, 8).map(p => `${pageName(p.pageId)} (${baht(p.spend7)}/7 วัน)`).join(", ")}${noChat.length > 8 ? " …" : ""}`,
-      todo: ["ขอ token ของเพจเหล่านี้ใน Pancake แล้วเพิ่มเข้าระบบ เริ่มจากเพจที่ใช้เงินมาก"],
-    });
   }
 
   const adsDone = lastAdsRun?.completedAt ?? null;

@@ -875,6 +875,45 @@ export async function GET(req: NextRequest) {
       }
     }
 
+    // ── Step 4.2: Ask each ad account which pages it promotes ──────────
+    // A page the token can't read directly (no page role) is still listed,
+    // with its name, under the ad account that runs its ads.
+    const unknownAfterApi = uniquePageIds.filter(id => !pageNameMap.has(id));
+    if (unknownAfterApi.length > 0) {
+      const want = new Set(unknownAfterApi);
+      const accs = new Map<string, string>();
+      for (const row of allInsights) {
+        if (want.has(pgIdMap[row.campaignId]) && !accs.has(row.accountId)) {
+          const entry = accountTokenMap.get(row.accountId);
+          if (entry) accs.set(row.accountId, entry.token);
+        }
+      }
+      const found: { pageId: string; pageName: string }[] = [];
+      await Promise.allSettled([...accs.entries()].map(async ([accId, accToken]) => {
+        const res = await fetchMeta(`${BASE}/act_${accId}/promote_pages?fields=id,name&limit=200&access_token=${accToken}`);
+        if (!res.ok) return;
+        const j = await res.json();
+        for (const pg of (j?.data ?? []) as { id: string; name?: string }[]) {
+          if (want.has(pg.id) && pg.name && !pageNameMap.has(pg.id)) {
+            pageNameMap.set(pg.id, pg.name);
+            found.push({ pageId: pg.id, pageName: pg.name });
+          }
+        }
+      }));
+      if (found.length > 0) {
+        try {
+          await prisma.$executeRawUnsafe(`
+            INSERT INTO "PageNameCache" ("pageId","pageName","source","createdAt","updatedAt")
+            VALUES ${found.map(e => `(${escSql(e.pageId)},${escSql(e.pageName)},'api',NOW(),NOW())`).join(",")}
+            ON CONFLICT ("pageId") DO UPDATE SET "pageName"=EXCLUDED."pageName","updatedAt"=NOW()
+          `);
+        } catch (dbErr) {
+          console.warn(`  ⚠️ Failed to persist promote_pages names: ${dbErr instanceof Error ? dbErr.message : String(dbErr)}`);
+        }
+      }
+      console.log(`📛 promote_pages: resolved ${found.length}/${unknownAfterApi.length} page names`);
+    }
+
     // ── Step 4.5: Scrape fallback for pages API couldn't resolve ─────────
     const stillUnknown = uniquePageIds.filter(id => !pageNameMap.has(id));
     if (stillUnknown.length > 0) {
