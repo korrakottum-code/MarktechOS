@@ -14,7 +14,7 @@ interface Account {
   ySpend: number; yInbox: number; yCpi: number | null;
   inbox28: number; inboxPrev: number; inboxPct: number | null;
   spend28: number; leads28: number; leadsPrev: number;
-  yLeads: number; yCpl: number | null; leadSrc: "pancake" | "meta";
+  yLeads: number; yCpl: number | null;
   weeks: number[];
   cpiPrev: number | null; cpiLast: number | null; cpiPct: number | null;
   daily: { inbox: number; spend: number }[];
@@ -174,7 +174,7 @@ function AccountCard({ a, days, canEdit, known, onOwner }: { a: Account; days: s
         </span>
       </div>
       <div className="mt-2 flex items-center justify-between text-[12px] text-os-faint">
-        <span>ลีด 28 วัน {fmt(a.leads28)}{a.leads28 > 0 && ` · ${baht(a.spend28 / a.leads28)}/ลีด`}{a.inbox28 > 0 && ` · ${fmt((a.leads28 / a.inbox28) * 100)}% ของแชท`} · จาก {a.leadSrc === "pancake" ? "Pancake" : "Meta"}</span>
+        <span>ลีด 28 วัน {fmt(a.leads28)}{a.leads28 > 0 && ` · ${baht(a.spend28 / a.leads28)}/ลีด`}{a.inbox28 > 0 && ` · ${fmt((a.leads28 / a.inbox28) * 100)}% ของแชท`}</span>
         <span className="flex items-center gap-3">
           <Link href={`/page/${a.pageId}`} className="inline-flex items-center gap-1 text-os-lime hover:underline">รายงานแอด <ArrowUpRight size={12} /></Link>
           <Link href={`/journey?pages=${a.pageId}`} className="inline-flex items-center gap-1 text-os-lime hover:underline">เส้นทางลูกค้า <ArrowUpRight size={12} /></Link>
@@ -309,6 +309,7 @@ export default function AccountsPage() {
         <Info size={14} className="mt-0.5 shrink-0 text-os-lime" />
         <div>
           <p>สถานะใช้ 3 ข้อเดียวกับรายงาน Inbox รายวัน: <b>1</b> แชท 28 วันลด 15% ขึ้นไปเทียบ 28 วันก่อน · <b>2</b> แชทต่อวันลด 2 สัปดาห์ติด · <b>3</b> ค่าแชทสัปดาห์ล่าสุดแพงกว่า 3 สัปดาห์ก่อน 30% ขึ้นไป</p>
+          <p>ที่มาของตัวเลข (เหมือนกันทุกหน้า): งบ แชท และลีด มาจาก Meta · ปิดและคิว มาจากแชทใน Pancake</p>
           <p>ดูไวขึ้น: เทียบ 3 วันล่าสุดและเมื่อวานกับ 7 วันก่อนหน้า · ติดข้อ 1–3 ตั้งแต่ 2 ข้อ = วิกฤต (สร้างงานในงานวันนี้ให้เอง) · ติด 1 ข้อ หรือติดแค่ข้อ 4 = เฝ้าระวัง · ข้อที่ติดเป็นสีแดง · ค่าแชทเมื่อวาน: เขียวต่ำกว่า ฿150 เหลือง ฿150–200 แดงเกิน ฿200 · เส้นหนาในกราฟ = เฉลี่ย 7 วัน (เขียวขึ้น แดงลง)</p>
         </div>
       </div>
