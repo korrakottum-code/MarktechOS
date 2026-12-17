@@ -14,6 +14,7 @@ interface Account {
   ySpend: number; yInbox: number; yCpi: number | null;
   inbox28: number; inboxPrev: number; inboxPct: number | null;
   spend28: number; leads28: number; leadsPrev: number;
+  yLeads: number; yCpl: number | null; leadSrc: "pancake" | "meta";
   weeks: number[];
   cpiPrev: number | null; cpiLast: number | null; cpiPct: number | null;
   daily: { inbox: number; spend: number }[];
@@ -141,7 +142,7 @@ function AccountCard({ a, days, canEdit, known, onOwner }: { a: Account; days: s
         ) : <span className="rounded-full bg-os-violet/15 px-2.5 py-0.5 text-[12px] font-semibold text-os-violet">ใหม่</span>}
       </div>
 
-      <div className="mt-4 grid grid-cols-3 gap-2">
+      <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
         <div className="rounded-xl bg-white/[0.03] px-3 py-2">
           <p className="text-[11px] text-os-faint">งบเมื่อวาน</p>
           <p className="text-[15px] font-semibold text-os-text">{baht(a.ySpend)}</p>
@@ -153,6 +154,10 @@ function AccountCard({ a, days, canEdit, known, onOwner }: { a: Account; days: s
         <div className="rounded-xl bg-white/[0.03] px-3 py-2">
           <p className="text-[11px] text-os-faint">ค่าแชทเมื่อวาน</p>
           <span className={`mt-0.5 inline-block rounded-md px-1.5 text-[14px] font-semibold ${cpiTone(a.yCpi)}`}>{a.yCpi == null ? (a.ySpend > 0 ? "ไม่มีแชท" : "–") : baht(a.yCpi)}</span>
+        </div>
+        <div className="rounded-xl bg-white/[0.03] px-3 py-2">
+          <p className="text-[11px] text-os-faint">ลีดเมื่อวาน</p>
+          <p className="text-[15px] font-semibold text-os-lime">{fmt(a.yLeads)}<span className="ml-1.5 text-[11px] font-normal text-os-faint">{a.yCpl != null ? `${baht(a.yCpl)}/ลีด` : ""}</span></p>
         </div>
       </div>
 
@@ -169,7 +174,7 @@ function AccountCard({ a, days, canEdit, known, onOwner }: { a: Account; days: s
         </span>
       </div>
       <div className="mt-2 flex items-center justify-between text-[12px] text-os-faint">
-        <span>Lead 28 วัน {fmt(a.leads28)}{a.leads28 > 0 && ` · ต่อ Lead ${baht(a.spend28 / a.leads28)}`}</span>
+        <span>ลีด 28 วัน {fmt(a.leads28)}{a.leads28 > 0 && ` · ${baht(a.spend28 / a.leads28)}/ลีด`}{a.inbox28 > 0 && ` · ${fmt((a.leads28 / a.inbox28) * 100)}% ของแชท`} · จาก {a.leadSrc === "pancake" ? "Pancake" : "Meta"}</span>
         <span className="flex items-center gap-3">
           <Link href={`/page/${a.pageId}`} className="inline-flex items-center gap-1 text-os-lime hover:underline">รายงานแอด <ArrowUpRight size={12} /></Link>
           <Link href={`/journey?pages=${a.pageId}`} className="inline-flex items-center gap-1 text-os-lime hover:underline">เส้นทางลูกค้า <ArrowUpRight size={12} /></Link>
@@ -213,7 +218,8 @@ export default function AccountsPage() {
     const cur = old.reduce((s, a) => s + a.inbox28, 0), prev = old.reduce((s, a) => s + a.inboxPrev, 0);
     const n: Record<Status, number> = { red: 0, yellow: 0, green: 0, off: 0 };
     for (const a of inGroup) n[a.status]++;
-    return { ys, yi, cpi: yi ? ys / yi : null, in28: inGroup.reduce((s, a) => s + a.inbox28, 0), pct: prev ? (cur / prev - 1) * 100 : null, n };
+    const yl = inGroup.reduce((s, a) => s + a.yLeads, 0);
+    return { ys, yi, yl, cpl: yl ? ys / yl : null, cpi: yi ? ys / yi : null, in28: inGroup.reduce((s, a) => s + a.inbox28, 0), pct: prev ? (cur / prev - 1) * 100 : null, n };
   }, [inGroup]);
 
   const seg = (on: boolean) => `rounded-xl px-3.5 py-2 text-[13px] font-medium transition ${on ? "bg-os-lime text-os-bg" : "text-os-muted hover:text-os-text"}`;
@@ -229,11 +235,12 @@ export default function AccountsPage() {
           <h1 className="mt-3 text-[28px] font-bold tracking-tight text-os-text">ภาพรวมบัญชี</h1>
           <p className="mt-1 max-w-2xl text-sm text-os-muted">ทุกเพจที่เรายิงแอดให้ เมื่อวานเป็นยังไง และ 28 วันล่าสุดดีขึ้นหรือแย่ลงเทียบ 28 วันก่อน</p>
 
-          <div className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-5">
+          <div className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-6">
             {[
               { k: "งบเมื่อวาน", v: baht(t.ys) },
               { k: "แชทเมื่อวาน", v: fmt(t.yi) },
               { k: "ค่าแชทเฉลี่ยเมื่อวาน", v: baht(t.cpi, 2) },
+              { k: "ลีดเมื่อวาน", v: fmt(t.yl), sub: t.cpl != null ? `${baht(t.cpl)} ต่อลีด` : "" },
               { k: "แชท 28 วัน", v: fmt(t.in28), sub: t.pct != null ? `${signed(t.pct)} เทียบ 28 วันก่อน (เฉพาะเพจเดิม)` : "" },
             ].map(x => (
               <div key={x.k} className="rounded-2xl bg-white/[0.04] px-4 py-3 ring-1 ring-white/[0.06]">
