@@ -36,6 +36,11 @@ export interface AnalyzeInput {
   floor: number;
   /** All messages from this time on are in `lines` (-Infinity if the whole conversation is). */
   historyStart: number;
+  /**
+   * True for the page's own phone numbers (the clinic's number in greeting and
+   * info templates). A line whose only phone is one of these is not a booking.
+   */
+  ignorePhone?: (phone: string) => boolean;
 }
 
 const DAY = 86400000;
@@ -57,20 +62,41 @@ export function hasPhone(text: string): boolean {
   return PHONE_RE.test(text);
 }
 
+const PHONE_RE_G = new RegExp(PHONE_RE.source, "g");
+
+/** Phone numbers in a line, as "0XXXXXXXXX". */
+export function phonesIn(text: string): string[] {
+  const out: string[] = [];
+  for (const m of text.matchAll(PHONE_RE_G)) {
+    let d = m[0].replace(/\D/g, "");
+    if (d.startsWith("66")) d = `0${d.slice(2)}`;
+    out.push(d);
+  }
+  return out;
+}
+
+/** True when the line has a phone number that is not one of the page's own. */
+function hasCustomerPhone(text: string, ignorePhone?: (phone: string) => boolean): boolean {
+  if (!ignorePhone) return hasPhone(text);
+  return phonesIn(text).some(p => !ignorePhone(p));
+}
+
 interface CloseEvent { at: number; summaryKey?: string }
 
 /** Close events found in lines (indices ≥ fromIdx are the new ones). */
-export function findCloses(lines: ChatLine[], fromIdx: number): { closes: CloseEvent[]; phones: number[] } {
+export function findCloses(
+  lines: ChatLine[], fromIdx: number, ignorePhone?: (phone: string) => boolean,
+): { closes: CloseEvent[]; phones: number[] } {
   const closes: CloseEvent[] = [];
   const phones: number[] = [];
   for (let i = fromIdx; i < lines.length; i++) {
     const l = lines[i];
-    if (l.who === "A" && hasPhone(l.text) && SUMMARY_PRICE_RE.test(l.text) && !CANCEL_RE.test(l.text)) {
+    if (l.who === "A" && hasCustomerPhone(l.text, ignorePhone) && SUMMARY_PRICE_RE.test(l.text) && !CANCEL_RE.test(l.text)) {
       closes.push({ at: l.at, summaryKey: l.text.replace(/\s+/g, "") });
       continue;
     }
     if (l.who !== "C") continue;
-    if (hasPhone(l.text)) {
+    if (hasCustomerPhone(l.text, ignorePhone)) {
       phones.push(l.at);
       for (let j = i + 1; j < Math.min(lines.length, i + 9); j++) {
         if (lines[j].who === "A" && BOOK_CONFIRM_RE.test(lines[j].text) && !CANCEL_RE.test(lines[j].text)) { closes.push({ at: lines[j].at }); break; }
@@ -158,7 +184,7 @@ export function analyzeConversation(input: AnalyzeInput): EpisodeState[] {
   // 3) Closes and phone numbers go to the latest episode that started before them.
   // Scan a few lines before the new ones so a phone → "ลงคิว" pair split across
   // passes is still seen; only events after processedUntil are counted.
-  const found = findCloses(input.lines, Math.max(0, fromIdx - 8));
+  const found = findCloses(input.lines, Math.max(0, fromIdx - 8), input.ignorePhone);
   const closes = found.closes.filter(c => c.at > input.processedUntil && c.at >= input.floor);
   const phones = found.phones.filter(t => t > input.processedUntil && t >= input.floor);
   for (const t of phones) {
