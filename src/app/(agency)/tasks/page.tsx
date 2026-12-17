@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { useMyName } from "@/lib/use-my-name";
 import { Check, ChevronDown, ClipboardList, Loader2, Plus, Trash2 } from "lucide-react";
 import { addDays, bkkToday, dueBucket, thShort, type DueBucket, type TeamTask } from "@/lib/agency/tasks";
 import TaskLine from "@/components/agency/TaskLine";
@@ -85,7 +86,7 @@ function MeetingForm({ people, onAdded }: { people: string[]; onAdded: (t: TeamT
 
 export default function TasksPage() {
   const [result, setResult] = useState<{ tasks: TeamTask[] | null; error: string | null } | null>(null);
-  const [person, setPerson] = useState("all");
+  const [personPick, setPerson] = useState<string | null>(null);
   const [showDone, setShowDone] = useState(false);
 
   useEffect(() => {
@@ -100,6 +101,9 @@ export default function TasksPage() {
   const tasks = useMemo(() => result?.tasks ?? [], [result]);
   const upsert = (t: TeamTask) => setResult(r => ({ error: null, tasks: [...(r?.tasks ?? []).filter(x => x.id !== t.id), t] }));
   const people = useMemo(() => [...new Set(tasks.map(t => t.assignee))].sort(), [tasks]);
+  // Open on the signed-in person's own pages and tasks when their name is in the list.
+  const me = useMyName(people);
+  const person = personPick ?? me ?? "all";
   const mine = useMemo(() => tasks.filter(t => person === "all" || t.assignee === person), [tasks, person]);
   const open = mine.filter(t => t.status !== "done" && t.status !== "cancelled").sort((a, b) => a.dueDate.localeCompare(b.dueDate));
   const done = mine.filter(t => t.status === "done").sort((a, b) => (b.doneAt ?? "").localeCompare(a.doneAt ?? ""));

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { useMyName } from "@/lib/use-my-name";
 import Link from "next/link";
 import { ArrowDownRight, ArrowUpRight, Check, Gauge, Info, Loader2, Pencil, Search, UserRound, X } from "lucide-react";
 
@@ -189,7 +190,7 @@ export default function AccountsPage() {
   const [status, setStatus] = useState<Status | "all">("all");
   const [group, setGroup] = useState<"all" | "nv" | "other">("all");
   const [q, setQ] = useState("");
-  const [person, setPerson] = useState<string>("all");
+  const [personPick, setPerson] = useState<string | null>(null);
   const [ownerEdits, setOwnerEdits] = useState<Record<string, string>>({});
 
   useEffect(() => {
@@ -204,6 +205,9 @@ export default function AccountsPage() {
   const data = result?.data ?? null;
   const all = useMemo(() => (data?.accounts ?? []).map(a => (a.pageId in ownerEdits ? { ...a, owner: ownerEdits[a.pageId] } : a)), [data, ownerEdits]);
   const people = useMemo(() => [...new Set(all.map(a => a.owner).filter(Boolean))].sort(), [all]);
+  // Open on the signed-in person's own pages and tasks when their name is in the list.
+  const me = useMyName(people);
+  const person = personPick ?? me ?? "all";
   const inGroup = useMemo(() => all.filter(a =>
     (group === "all" || (group === "nv") === isNv(a.pageName)) &&
     (person === "all" || (person === "" ? !a.owner : a.owner === person))), [all, group, person]);
