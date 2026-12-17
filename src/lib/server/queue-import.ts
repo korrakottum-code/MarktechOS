@@ -13,7 +13,8 @@ export async function importBookings(clinicName: string, pageIds: string[], rows
   const clean = rows
     .filter(r => /^\d{4}-\d{2}$/.test(String(r.yearMonth)) && GRPS.has(String(r.grp)))
     .map(r => ({
-      id: `${clinicKey}|${r.tab}|${r.row}|${r.grp}`.slice(0, 200),
+      // NV files reuse the same tab names ("1T", "1M") every month, so the month must be part of the id.
+      id: `${clinicKey}|${r.yearMonth}|${r.tab}|${r.row}|${r.grp}`.slice(0, 200),
       clinicKey, clinicName, pageIds,
       yearMonth: String(r.yearMonth),
       apptDate: r.apptDate && /^\d{4}-\d{2}-\d{2}$/.test(r.apptDate) ? r.apptDate : null,
