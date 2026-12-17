@@ -25,7 +25,6 @@ export interface AccountRow {
   inbox28: number; inboxPrev: number; inboxPct: number | null;
   spend28: number; leads28: number; leadsPrev: number;
   yLeads: number; yCpl: number | null;
-  leadSrc: "pancake" | "meta";         // 28-day leads: Pancake ad chats where the customer gave a phone or booked (when the page syncs), else Meta. Yesterday is always Meta.
   weeks: number[];                     // chats per day, 4 weeks oldest → newest
   cpiPrev: number | null; cpiLast: number | null; cpiPct: number | null;
   daily: { inbox: number; spend: number }[]; // 28 days, oldest → newest
@@ -47,7 +46,7 @@ export async function GET() {
   const prevStart = addDays(end, -55);
   const days = Array.from({ length: 28 }, (_, i) => addDays(start, i));
 
-  const [rows, names, owners, admin, pcRows, syncStates] = await Promise.all([
+  const [rows, names, owners, admin] = await Promise.all([
     prisma.$queryRaw<{ pageId: string; pageName: string; date: string; spend: number; inbox: number; leads: number }[]>(Prisma.sql`
       SELECT "pageId", MAX("pageName") AS "pageName", date,
         SUM(spend)::float AS spend, SUM(inbox)::float AS inbox, SUM(leads)::float AS leads
@@ -58,22 +57,7 @@ export async function GET() {
     prisma.pageNameCache.findMany(),
     prisma.pageOwner.findMany(),
     requireAdmin(),
-    prisma.$queryRaw<{ pageId: string; date: string; leads: number }[]>(Prisma.sql`
-      SELECT "pageId", date, COUNT(*) FILTER (WHERE "phoneGiven" OR closed)::float AS leads
-      FROM "ChatEpisode"
-      WHERE date BETWEEN ${prevStart} AND ${end} AND "adId" <> '' ${pageAnd}
-      GROUP BY "pageId", date
-    `),
-    prisma.chatSyncState.findMany({ select: { pageId: true, lastError: true } }),
   ]);
-  // Pancake leads only for pages whose chats are pulled without error.
-  const pcOk = new Set(syncStates.filter(s => !s.lastError).map(s => s.pageId));
-  const pcLeads = new Map<string, Map<string, number>>();
-  for (const r of pcRows) {
-    if (!pcOk.has(r.pageId)) continue;
-    if (!pcLeads.has(r.pageId)) pcLeads.set(r.pageId, new Map());
-    pcLeads.get(r.pageId)!.set(r.date, r.leads);
-  }
   const ownerOf = new Map(owners.map(o => [o.pageId, o.owner]));
 
   const nameOf = new Map(names.map(n => [n.pageId, n.pageName]));
@@ -91,13 +75,10 @@ export async function GET() {
     const sum = (a: number, b: number, k: "inbox" | "spend") => daily.slice(a, b).reduce((s, x) => s + x[k], 0);
     const inbox28 = sum(0, 28, "inbox"), spend28 = sum(0, 28, "spend");
     if (spend28 === 0 && p.prevInbox === 0) continue;
-    const pc = pcLeads.get(pageId);
-    const leadSrc: "pancake" | "meta" = pc ? "pancake" : "meta";
-    const leadOn = (d: string) => (pc ? pc.get(d) ?? 0 : p.cur.get(d)?.leads ?? 0);
-    const leads28 = days.reduce((s, d) => s + leadOn(d), 0);
-    const leadsPrev = pc ? [...pc].filter(([d]) => d < start).reduce((s, [, n]) => s + n, 0) : p.prevLeads;
-    // Yesterday from Meta: a Pancake chat often gives its phone a day or two
-    // later, so yesterday's Pancake count is still growing in the morning.
+    // One source per metric across the system: spend, chats and leads come from Meta;
+    // closes and queues come from Pancake.
+    const leads28 = days.reduce((s, d) => s + (p.cur.get(d)?.leads ?? 0), 0);
+    const leadsPrev = p.prevLeads;
     const yLeads = p.cur.get(end)?.leads ?? 0;
     const weeks = [0, 1, 2, 3].map(w => sum(w * 7, w * 7 + 7, "inbox") / 7);
     const i3 = sum(0, 21, "inbox"), s3 = sum(0, 21, "spend");
@@ -116,7 +97,7 @@ export async function GET() {
       flags, fast, isNew,
       ySpend: y.spend, yInbox: y.inbox, yCpi: y.inbox > 0 ? y.spend / y.inbox : null,
       inbox28, inboxPrev: p.prevInbox, inboxPct, spend28, leads28, leadsPrev,
-      yLeads, yCpl: yLeads > 0 ? y.spend / yLeads : null, leadSrc,
+      yLeads, yCpl: yLeads > 0 ? y.spend / yLeads : null,
       weeks, cpiPrev, cpiLast, cpiPct, daily,
     });
   }
