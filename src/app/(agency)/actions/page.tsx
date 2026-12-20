@@ -284,7 +284,7 @@ export default function ActionsPage() {
                 <div>
                   <p className="text-[12px] text-os-muted">ทำเสร็จ {doneCount} จาก {tasks.length} งาน</p>
                   <p className="text-sm font-semibold text-os-text">{tasks.length ? Math.round((doneCount / tasks.length) * 100) : 0}%</p>
-                  <p className="mt-0.5 max-w-[150px] text-[11px] leading-snug text-os-faint">ติ๊กจำไว้ในเครื่องนี้เท่านั้น คนอื่นไม่เห็น</p>
+                  <p className="mt-0.5 whitespace-nowrap text-[11px] text-os-faint">ติ๊กจำไว้ในเครื่องนี้เท่านั้น</p>
                 </div>
               </div>
             </div>
