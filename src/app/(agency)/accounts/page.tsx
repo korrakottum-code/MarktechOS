@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useMyName } from "@/lib/use-my-name";
 import Link from "next/link";
-import { ArrowDownRight, ArrowUpRight, Check, Gauge, Info, Loader2, Pencil, Search, UserRound, X } from "lucide-react";
+import { ArrowDownRight, ArrowUpRight, Check, ChevronDown, Gauge, Info, Loader2, Pencil, Search, UserRound, X } from "lucide-react";
 
 // ── Types (mirror /api/accounts) ─────────────────────────────────────────────
 type Status = "red" | "yellow" | "green" | "off";
@@ -123,63 +123,87 @@ function OwnerChip({ a, canEdit, known, onSaved }: { a: Account; canEdit: boolea
   );
 }
 
-function AccountCard({ a, days, canEdit, known, onOwner }: { a: Account; days: string[]; canEdit: boolean; known: string[]; onOwner: (owner: string) => void }) {
-  const st = STATUS[a.status];
+// Short names for the 4 rules, shown on a row only when the page breaks them.
+const CRITERIA_SHORT = ["แชท 3 วันลด", "ค่าแชทแพงขึ้น", "เมื่อวานแย่", "แชท 28 วันลด"];
+const ROW_COLS = "lg:grid-cols-[minmax(0,1fr)_88px_104px_88px_96px_minmax(0,0.9fr)_28px]";
+
+function Pct({ a }: { a: Account }) {
+  if (a.inboxPct == null) return <span className="rounded-full bg-os-violet/15 px-2 py-0.5 text-[11px] font-semibold text-os-violet">ใหม่</span>;
   return (
-    <div className="flex flex-col rounded-[20px] bg-os-card p-5 ring-1 ring-white/[0.06] transition hover:ring-white/[0.12]">
-      <div className="flex items-start gap-3">
-        <span className={`mt-2 h-2.5 w-2.5 shrink-0 rounded-full ${st.dot} ${a.status === "red" ? "shadow-[0_0_0_4px_rgba(251,113,133,0.15)]" : ""}`} />
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-[15px] font-semibold text-os-text" title={a.pageName}>{a.pageName}</p>
-          <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[12px] text-os-faint">
-            <OwnerChip key={a.owner} a={a} canEdit={canEdit} known={known} onSaved={onOwner} />
-            <span>{a.isNew ? "เพจใหม่ ยังไม่มีข้อมูล 28 วันก่อน" : `${fmt(a.inboxPrev)} → ${fmt(a.inbox28)} แชท ใน 28 วัน`}</span>
-          </div>
-        </div>
-        {a.inboxPct != null ? (
-          <span className={`flex items-center gap-0.5 text-[18px] font-bold ${a.inboxPct >= 0 ? "text-emerald-300" : "text-rose-300"}`}>
-            {a.inboxPct >= 0 ? <ArrowUpRight size={18} /> : <ArrowDownRight size={18} />}{fmt(Math.abs(a.inboxPct))}%
+    <span className={`inline-flex items-center gap-0.5 font-semibold ${a.inboxPct >= 0 ? "text-emerald-300" : "text-rose-300"}`}>
+      {a.inboxPct >= 0 ? <ArrowUpRight size={14} /> : <ArrowDownRight size={14} />}{fmt(Math.abs(a.inboxPct))}%
+    </span>
+  );
+}
+
+// One line per page: status, yesterday's key numbers, 28-day change and why it is red/yellow.
+// The chart, rules and 28-day detail open below the row on click.
+function AccountRow({ a, days, canEdit, known, onOwner }: { a: Account; days: string[]; canEdit: boolean; known: string[]; onOwner: (owner: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const st = STATUS[a.status];
+  const why = CRITERIA_SHORT.filter((_, i) => a.flags[i]);
+  const cpi = <span className={`inline-block rounded-md px-1.5 font-semibold ${cpiTone(a.yCpi)}`}>{a.yCpi == null ? (a.ySpend > 0 ? "ไม่มีแชท" : "–") : baht(a.yCpi)}</span>;
+  return (
+    <div className={`border-t border-white/[0.05] first:border-t-0 ${open ? "bg-white/[0.02]" : ""}`}>
+      <button onClick={() => setOpen(o => !o)} aria-expanded={open}
+        className={`grid w-full grid-cols-[minmax(0,1fr)_20px] items-center gap-x-4 gap-y-1.5 px-4 py-3 text-left transition hover:bg-white/[0.03] lg:px-5 ${ROW_COLS}`}>
+        <span className="flex min-w-0 items-center gap-3">
+          <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${st.dot} ${a.status === "red" ? "shadow-[0_0_0_4px_rgba(251,113,133,0.15)]" : ""}`} title={st.label} />
+          <span className="min-w-0">
+            <span className="block truncate text-[14px] font-semibold text-os-text" title={a.pageName}>{a.pageName}</span>
+            <span className="block truncate text-[12px] text-os-faint">{a.owner || "ยังไม่มีผู้ดูแล"}</span>
           </span>
-        ) : <span className="rounded-full bg-os-violet/15 px-2.5 py-0.5 text-[12px] font-semibold text-os-violet">ใหม่</span>}
-      </div>
-
-      <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
-        <div className="rounded-xl bg-white/[0.03] px-3 py-2">
-          <p className="text-[11px] text-os-faint">งบเมื่อวาน</p>
-          <p className="text-[15px] font-semibold text-os-text">{baht(a.ySpend)}</p>
-        </div>
-        <div className="rounded-xl bg-white/[0.03] px-3 py-2">
-          <p className="text-[11px] text-os-faint">แชทเมื่อวาน</p>
-          <p className="text-[15px] font-semibold text-os-text">{fmt(a.yInbox)}</p>
-        </div>
-        <div className="rounded-xl bg-white/[0.03] px-3 py-2">
-          <p className="text-[11px] text-os-faint">ค่าแชทเมื่อวาน</p>
-          <span className={`mt-0.5 inline-block rounded-md px-1.5 text-[14px] font-semibold ${cpiTone(a.yCpi)}`}>{a.yCpi == null ? (a.ySpend > 0 ? "ไม่มีแชท" : "–") : baht(a.yCpi)}</span>
-        </div>
-        <div className="rounded-xl bg-white/[0.03] px-3 py-2">
-          <p className="text-[11px] text-os-faint">ลีดเมื่อวาน</p>
-          <p className="text-[15px] font-semibold text-os-lime">{fmt(a.yLeads)}<span className="ml-1.5 text-[11px] font-normal text-os-faint">{a.yCpl != null ? `${baht(a.yCpl)}/ลีด` : ""}</span></p>
-        </div>
-      </div>
-
-      <div className="mt-4"><Trend a={a} days={days} /></div>
-
-      <div className="mt-4 flex flex-wrap items-center gap-1.5 border-t border-white/[0.05] pt-3">
-        {CRITERIA.map((c, i) => (
-          <span key={c} className={`rounded-full px-2.5 py-0.5 text-[11px] ${a.flags[i] ? "bg-rose-400/15 font-semibold text-rose-300" : "bg-white/[0.04] text-os-faint"}`}>
-            {i + 1}. {c}
-          </span>
-        ))}
-        <span className="ml-auto text-[12px] text-os-muted">
-          3 วันล่าสุด {fmt(a.fast.recent.inbox, 1)} แชท/วัน · {baht(a.fast.recent.cpi)} เทียบ 7 วันก่อน {fmt(a.fast.base.inbox, 1)} · {baht(a.fast.base.cpi)}
         </span>
+        {/* Phone: numbers on one line under the name */}
+        <ChevronDown size={16} className={`justify-self-end text-os-faint transition lg:hidden ${open ? "rotate-180" : ""}`} />
+        <span className="col-span-2 flex flex-wrap items-center gap-x-3 gap-y-1 pl-[22px] text-[12px] text-os-muted lg:hidden">
+          <span>แชท <b className="text-os-text">{fmt(a.yInbox)}</b></span>
+          <span className="text-[12px]">{cpi}</span>
+          <span>ลีด <b className="text-os-lime">{fmt(a.yLeads)}</b></span>
+          <span>28 วัน <Pct a={a} /></span>
+        </span>
+        {/* Desktop columns */}
+        <span className="hidden text-right text-[14px] font-semibold text-os-text lg:block">{fmt(a.yInbox)}</span>
+        <span className="hidden text-right text-[13px] lg:block">{cpi}</span>
+        <span className="hidden text-right text-[14px] font-semibold text-os-lime lg:block">{fmt(a.yLeads)}</span>
+        <span className="hidden text-right text-[13px] lg:block"><Pct a={a} /></span>
+        <span className={`col-span-2 flex flex-wrap gap-1 pl-[22px] lg:col-span-1 lg:pl-0 ${why.length ? "" : "hidden lg:flex"}`}>
+          {why.map(w => <span key={w} className="rounded-full bg-rose-400/15 px-2 py-0.5 text-[11px] font-medium text-rose-300">{w}</span>)}
+        </span>
+        <ChevronDown size={16} className={`hidden justify-self-end text-os-faint transition lg:block ${open ? "rotate-180" : ""}`} />
+      </button>
+      {open && <AccountDetail a={a} days={days} canEdit={canEdit} known={known} onOwner={onOwner} />}
+    </div>
+  );
+}
+
+function AccountDetail({ a, days, canEdit, known, onOwner }: { a: Account; days: string[]; canEdit: boolean; known: string[]; onOwner: (owner: string) => void }) {
+  return (
+    <div className="grid gap-5 px-4 pb-5 pt-1 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] lg:px-5 lg:pl-[42px]">
+      <div>
+        <p className="mb-2 text-[12px] text-os-muted">แชทต่อวัน 28 วันล่าสุด {a.isNew ? "(เพจใหม่ ยังไม่มีข้อมูล 28 วันก่อน)" : `· ${fmt(a.inboxPrev)} → ${fmt(a.inbox28)} แชท เทียบ 28 วันก่อน`}</p>
+        <Trend a={a} days={days} />
       </div>
-      <div className="mt-2 flex items-center justify-between text-[12px] text-os-faint">
-        <span>ลีด 28 วัน {fmt(a.leads28)}{a.leads28 > 0 && ` · ${baht(a.spend28 / a.leads28)}/ลีด`}{a.inbox28 > 0 && ` · ${fmt((a.leads28 / a.inbox28) * 100)}% ของแชท`}</span>
-        <span className="flex items-center gap-3">
+      <div className="space-y-3 text-[12px] text-os-muted">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-os-faint">ผู้ดูแล</span>
+          <OwnerChip key={a.owner} a={a} canEdit={canEdit} known={known} onSaved={onOwner} />
+        </div>
+        <div className="grid grid-cols-2 gap-2">
+          <div className="rounded-xl bg-white/[0.03] px-3 py-2"><p className="text-[11px] text-os-faint">งบเมื่อวาน</p><p className="text-[14px] font-semibold text-os-text">{baht(a.ySpend)}</p></div>
+          <div className="rounded-xl bg-white/[0.03] px-3 py-2"><p className="text-[11px] text-os-faint">ค่าลีดเมื่อวาน</p><p className="text-[14px] font-semibold text-os-text">{baht(a.yCpl)}</p></div>
+        </div>
+        <p>3 วันล่าสุด {fmt(a.fast.recent.inbox, 1)} แชท/วัน · {baht(a.fast.recent.cpi)} เทียบ 7 วันก่อน {fmt(a.fast.base.inbox, 1)} · {baht(a.fast.base.cpi)}</p>
+        <p>ลีด 28 วัน {fmt(a.leads28)}{a.leads28 > 0 && ` · ${baht(a.spend28 / a.leads28)}/ลีด`}{a.inbox28 > 0 && ` · ${fmt((a.leads28 / a.inbox28) * 100)}% ของแชท`}</p>
+        <div className="flex flex-wrap gap-1.5">
+          {CRITERIA.map((c, i) => (
+            <span key={c} className={`rounded-full px-2.5 py-0.5 text-[11px] ${a.flags[i] ? "bg-rose-400/15 font-semibold text-rose-300" : "bg-white/[0.04] text-os-faint"}`}>{i + 1}. {c}</span>
+          ))}
+        </div>
+        <div className="flex gap-4">
           <Link href={`/page/${a.pageId}`} className="inline-flex items-center gap-1 text-os-lime hover:underline">รายงานแอด <ArrowUpRight size={12} /></Link>
           <Link href={`/journey?pages=${a.pageId}`} className="inline-flex items-center gap-1 text-os-lime hover:underline">เส้นทางลูกค้า <ArrowUpRight size={12} /></Link>
-        </span>
+        </div>
       </div>
     </div>
   );
@@ -230,22 +254,21 @@ export default function AccountsPage() {
 
   return (
     <div className="mx-auto max-w-[1400px] space-y-6">
-      <div className="relative overflow-hidden rounded-[20px] bg-gradient-to-br from-os-card via-os-card to-os-panel p-6 ring-1 ring-white/[0.06] lg:p-7">
+      <div className="relative overflow-hidden rounded-[20px] bg-gradient-to-br from-os-card via-os-card to-os-panel p-5 ring-1 ring-white/[0.06] lg:p-6">
         <div className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full bg-os-lime/10 blur-3xl" />
         <div className="relative">
           <p className="inline-flex items-center gap-1.5 rounded-full bg-white/[0.06] px-3 py-1 text-[12px] text-os-muted">
             <Gauge size={12} className="text-os-lime" /> {data ? `แอด Meta ถึง ${thDay(data.end)}` : "กำลังโหลด"}
           </p>
-          <h1 className="mt-3 text-[28px] font-bold tracking-tight text-os-text">ภาพรวมบัญชี</h1>
-          <p className="mt-1 max-w-2xl text-sm text-os-muted">ทุกเพจที่เรายิงแอดให้ เมื่อวานเป็นยังไง และ 28 วันล่าสุดดีขึ้นหรือแย่ลงเทียบ 28 วันก่อน</p>
+          <h1 className="mt-2 text-[26px] font-bold tracking-tight text-os-text">ภาพรวมบัญชี</h1>
+          <p className="mt-1 max-w-2xl text-sm text-os-muted">เมื่อวานเป็นยังไง และเพจไหนต้องดู กดที่แถวเพื่อดูกราฟและรายละเอียด</p>
 
-          <div className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-6">
+          <div className="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-5">
             {[
               { k: "งบเมื่อวาน", v: baht(t.ys) },
-              { k: "แชทเมื่อวาน", v: fmt(t.yi) },
-              { k: "ค่าแชทเฉลี่ยเมื่อวาน", v: baht(t.cpi, 2) },
+              { k: "แชทเมื่อวาน", v: fmt(t.yi), sub: t.cpi != null ? `${baht(t.cpi)} ต่อแชท` : "" },
               { k: "ลีดเมื่อวาน", v: fmt(t.yl), sub: t.cpl != null ? `${baht(t.cpl)} ต่อลีด` : "" },
-              { k: "แชท 28 วัน", v: fmt(t.in28), sub: t.pct != null ? `${signed(t.pct)} เทียบ 28 วันก่อน (เฉพาะเพจเดิม)` : "" },
+              { k: "แชท 28 วัน", v: fmt(t.in28), sub: t.pct != null ? `${signed(t.pct)} เทียบ 28 วันก่อน` : "" },
             ].map(x => (
               <div key={x.k} className="rounded-2xl bg-white/[0.04] px-4 py-3 ring-1 ring-white/[0.06]">
                 <p className="text-[12px] text-os-muted">{x.k}</p>
@@ -303,20 +326,32 @@ export default function AccountsPage() {
       {!result && <div className="flex items-center gap-2 text-sm text-os-muted"><Loader2 size={16} className="animate-spin" /> กำลังโหลด…</div>}
 
       {data && (
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 2xl:grid-cols-3">
-          {shown.map(a => <AccountCard key={a.pageId} a={a} days={data.days} canEdit={data.canEditOwners} known={people} onOwner={o => setOwnerEdits(m => ({ ...m, [a.pageId]: o }))} />)}
-          {shown.length === 0 && <p className="text-sm text-os-muted">ไม่มีเพจที่ตรงกับตัวกรอง</p>}
+        <div className="overflow-hidden rounded-[20px] bg-os-card ring-1 ring-white/[0.06]">
+          <div className={`hidden gap-x-4 border-b border-white/[0.06] px-5 py-2.5 text-[11px] text-os-faint lg:grid ${ROW_COLS}`}>
+            <span>เพจ · ผู้ดูแล</span>
+            <span className="text-right">แชทเมื่อวาน</span>
+            <span className="text-right">ค่าแชทเมื่อวาน</span>
+            <span className="text-right">ลีดเมื่อวาน</span>
+            <span className="text-right">แชท 28 วัน</span>
+            <span>ติดเกณฑ์</span>
+            <span />
+          </div>
+          {shown.map(a => <AccountRow key={a.pageId} a={a} days={data.days} canEdit={data.canEditOwners} known={people} onOwner={o => setOwnerEdits(m => ({ ...m, [a.pageId]: o }))} />)}
+          {shown.length === 0 && <p className="p-5 text-sm text-os-muted">ไม่มีเพจที่ตรงกับตัวกรอง</p>}
         </div>
       )}
 
-      <div className="flex gap-2.5 rounded-2xl bg-white/[0.02] p-4 text-[12px] leading-relaxed text-os-muted ring-1 ring-white/[0.05]">
-        <Info size={14} className="mt-0.5 shrink-0 text-os-lime" />
-        <div>
+      <details className="group rounded-2xl bg-white/[0.02] text-[12px] leading-relaxed text-os-muted ring-1 ring-white/[0.05]">
+        <summary className="flex cursor-pointer list-none items-center gap-2 px-4 py-3 hover:text-os-text">
+          <Info size={14} className="shrink-0 text-os-lime" /> สถานะและสีคิดยังไง
+          <ChevronDown size={14} className="ml-auto transition group-open:rotate-180" />
+        </summary>
+        <div className="space-y-1 px-4 pb-4 pl-10">
           <p>สถานะใช้ 3 ข้อเดียวกับรายงาน Inbox รายวัน: <b>1</b> แชท 28 วันลด 15% ขึ้นไปเทียบ 28 วันก่อน · <b>2</b> แชทต่อวันลด 2 สัปดาห์ติด · <b>3</b> ค่าแชทสัปดาห์ล่าสุดแพงกว่า 3 สัปดาห์ก่อน 30% ขึ้นไป</p>
           <p>ที่มาของตัวเลข (เหมือนกันทุกหน้า): งบ แชท และลีด มาจาก Meta · ปิดและคิว มาจากแชทใน Pancake</p>
           <p>ดูไวขึ้น: เทียบ 3 วันล่าสุดและเมื่อวานกับ 7 วันก่อนหน้า · ติดข้อ 1–3 ตั้งแต่ 2 ข้อ = วิกฤต (สร้างงานในงานวันนี้ให้เอง) · ติด 1 ข้อ หรือติดแค่ข้อ 4 = เฝ้าระวัง · ข้อที่ติดเป็นสีแดง · ค่าแชทเมื่อวาน: เขียวต่ำกว่า ฿150 เหลือง ฿150–200 แดงเกิน ฿200 · เส้นหนาในกราฟ = เฉลี่ย 7 วัน (เขียวขึ้น แดงลง)</p>
         </div>
-      </div>
+      </details>
     </div>
   );
 }
