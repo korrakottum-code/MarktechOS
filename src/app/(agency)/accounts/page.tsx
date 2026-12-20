@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useMyName } from "@/lib/use-my-name";
 import Link from "next/link";
 import { FLAG_LABELS } from "@/lib/page-status";
-import { ArrowDownRight, ArrowUpRight, Check, ChevronDown, Gauge, Info, Loader2, Pencil, Search, UserRound, X } from "lucide-react";
+import { ArrowDownRight, ArrowUpRight, Check, ChevronDown, ChevronUp, Gauge, Info, Loader2, Pencil, Search, UserRound, X } from "lucide-react";
 
 // ── Types (mirror /api/accounts) ─────────────────────────────────────────────
 type Status = "red" | "yellow" | "green" | "off";
@@ -124,6 +124,21 @@ function OwnerChip({ a, canEdit, known, onSaved }: { a: Account; canEdit: boolea
   );
 }
 
+// Row sorting: click a column heading (desktop) or pick from the menu (phone).
+// "status" keeps the API order (วิกฤต → เฝ้าระวัง → ปกติ, then the biggest 28-day drop).
+type SortKey = "status" | "name" | "inbox" | "cpi" | "leads" | "pct";
+const SORTS: { k: SortKey; label: string; first: 1 | -1 }[] = [
+  { k: "status", label: "สถานะ (แย่ก่อน)", first: 1 },
+  { k: "name", label: "ชื่อเพจ", first: 1 },
+  { k: "inbox", label: "แชทเมื่อวาน", first: -1 },
+  { k: "cpi", label: "ค่าแชทเมื่อวาน", first: -1 },
+  { k: "leads", label: "ลีดเมื่อวาน", first: -1 },
+  { k: "pct", label: "แชท 28 วัน", first: 1 },
+];
+// Spend with no chats counts as the most expensive cost per chat, so it is not hidden at the bottom.
+const sortVal = (a: Account, k: SortKey): number | string | null =>
+  k === "name" ? a.pageName : k === "inbox" ? a.yInbox : k === "cpi" ? (a.yCpi ?? (a.ySpend > 0 ? Infinity : null)) : k === "leads" ? a.yLeads : k === "pct" ? a.inboxPct : null;
+
 // Short names for the 4 rules, shown on a row only when the page breaks them.
 const CRITERIA_SHORT = FLAG_LABELS;
 const ROW_COLS = "lg:grid-cols-[minmax(0,1fr)_88px_104px_88px_150px_minmax(0,0.9fr)_28px]";
@@ -216,11 +231,23 @@ function AccountDetail({ a, days, canEdit, known, onOwner }: { a: Account; days:
   );
 }
 
+function SortHead({ k, label, sort, onSort, right }: { k: SortKey; label: string; sort: { k: SortKey; dir: 1 | -1 }; onSort: (k: SortKey) => void; right?: boolean }) {
+  const on = sort.k === k;
+  const Icon = sort.dir === 1 ? ChevronUp : ChevronDown;
+  return (
+    <button onClick={() => onSort(k)} title="กดเพื่อเรียง"
+      className={`inline-flex items-center gap-0.5 transition hover:text-os-text ${right ? "justify-self-end" : "justify-self-start"} ${on ? "font-semibold text-os-lime" : ""}`}>
+      {label}{on ? <Icon size={12} /> : <ChevronDown size={12} className="opacity-30" />}
+    </button>
+  );
+}
+
 export default function AccountsPage() {
   const [result, setResult] = useState<{ data: AccountsData | null; error: string | null } | null>(null);
   const [status, setStatus] = useState<Status | "all">("all");
   const [group, setGroup] = useState<"all" | "nv" | "other">("all");
   const [q, setQ] = useState("");
+  const [sort, setSort] = useState<{ k: SortKey; dir: 1 | -1 }>({ k: "status", dir: 1 });
   const [personPick, setPerson] = useState<string | null>(null);
   const [ownerEdits, setOwnerEdits] = useState<Record<string, string>>({});
 
@@ -244,8 +271,15 @@ export default function AccountsPage() {
     (person === "all" || (person === "" ? !a.owner : a.owner === person))), [all, group, person]);
   const shown = useMemo(() => {
     const s = q.trim().toLowerCase();
-    return inGroup.filter(a => (status === "all" || a.status === status) && (!s || a.pageName.toLowerCase().includes(s)));
-  }, [inGroup, status, q]);
+    const rows = inGroup.filter(a => (status === "all" || a.status === status) && (!s || a.pageName.toLowerCase().includes(s)));
+    if (sort.k === "status") return sort.dir === 1 ? rows : [...rows].reverse();
+    return rows.map((a, i) => ({ a, i, v: sortVal(a, sort.k) })).sort((x, y) => {
+      if (x.v == null || y.v == null) return x.v == null && y.v == null ? x.i - y.i : x.v == null ? 1 : -1; // empty values always last
+      const c = typeof x.v === "string" ? x.v.localeCompare(y.v as string, "th") : x.v - (y.v as number);
+      return c * sort.dir || x.i - y.i;
+    }).map(r => r.a);
+  }, [inGroup, status, q, sort]);
+  const sortBy = (k: SortKey) => setSort(cur => cur.k === k ? { k, dir: cur.dir === 1 ? -1 : 1 } : { k, dir: SORTS.find(x => x.k === k)!.first });
 
   const t = useMemo(() => {
     const ys = inGroup.reduce((s, a) => s + a.ySpend, 0), yi = inGroup.reduce((s, a) => s + a.yInbox, 0);
@@ -322,6 +356,14 @@ export default function AccountsPage() {
             <option value="">ยังไม่มีผู้ดูแล</option>
           </select>
         )}
+        <select value={`${sort.k}:${sort.dir}`} onChange={e => { const [k, d] = e.target.value.split(":"); setSort({ k: k as SortKey, dir: Number(d) as 1 | -1 }); }}
+          className="w-fit rounded-xl bg-os-card px-3 py-2.5 text-[13px] text-os-text outline-none ring-1 ring-white/[0.06] focus:ring-os-lime/50 lg:hidden">
+          {SORTS.flatMap(x => x.k === "status"
+            ? [<option key="s1" value="status:1">เรียง: สถานะ (แย่ก่อน)</option>, <option key="s-1" value="status:-1">เรียง: สถานะ (ดีก่อน)</option>]
+            : x.k === "name"
+              ? [<option key="n1" value="name:1">เรียง: ชื่อเพจ ก–ฮ</option>, <option key="n-1" value="name:-1">เรียง: ชื่อเพจ ฮ–ก</option>]
+              : [<option key={`${x.k}-1`} value={`${x.k}:-1`}>เรียง: {x.label} มากไปน้อย</option>, <option key={`${x.k}1`} value={`${x.k}:1`}>เรียง: {x.label} น้อยไปมาก</option>])}
+        </select>
         <div className="relative lg:ml-auto lg:w-[280px]">
           <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-os-faint" />
           <input value={q} onChange={e => setQ(e.target.value)} placeholder="ค้นหาเพจ"
@@ -335,12 +377,12 @@ export default function AccountsPage() {
       {data && (
         <div className="overflow-hidden rounded-[20px] bg-os-card ring-1 ring-white/[0.06]">
           <div className={`hidden gap-x-4 border-b border-white/[0.06] px-5 py-2.5 text-[11px] text-os-faint lg:grid ${ROW_COLS}`}>
-            <span>เพจ · ผู้ดูแล</span>
-            <span className="text-right">แชทเมื่อวาน</span>
-            <span className="text-right">ค่าแชทเมื่อวาน</span>
-            <span className="text-right">ลีดเมื่อวาน</span>
-            <span className="text-right">แชท 28 วัน · เทียบ 28 วันก่อน</span>
-            <span>ทำไมต้องดู</span>
+            <SortHead k="name" label="เพจ · ผู้ดูแล" sort={sort} onSort={sortBy} />
+            <SortHead k="inbox" label="แชทเมื่อวาน" sort={sort} onSort={sortBy} right />
+            <SortHead k="cpi" label="ค่าแชทเมื่อวาน" sort={sort} onSort={sortBy} right />
+            <SortHead k="leads" label="ลีดเมื่อวาน" sort={sort} onSort={sortBy} right />
+            <SortHead k="pct" label="แชท 28 วัน · เทียบ 28 วันก่อน" sort={sort} onSort={sortBy} right />
+            <SortHead k="status" label="ทำไมต้องดู" sort={sort} onSort={sortBy} />
             <span />
           </div>
           {shown.map(a => <AccountRow key={a.pageId} a={a} days={data.days} canEdit={data.canEditOwners} known={people} onOwner={o => setOwnerEdits(m => ({ ...m, [a.pageId]: o }))} />)}
