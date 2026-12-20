@@ -193,7 +193,7 @@ export default function ReportSetGallery({ canManage }: { canManage: boolean }) 
       >
         <div>
           <p className="text-sm font-bold text-gold-text">ดูภาพรวมทุกสาขา</p>
-          <p className="text-xs text-os-muted mt-0.5">{allPages.length} เพจทั้งหมด</p>
+          <p className="text-xs text-os-muted mt-0.5">ทุกเพจที่เคยเชื่อมไว้ {allPages.length} เพจ (รวมเพจที่หยุดแอดแล้ว)</p>
         </div>
         <span className="text-gold-text opacity-0 group-hover:opacity-100 transition-opacity text-sm">เปิดดู →</span>
       </button>
@@ -234,13 +234,13 @@ export default function ReportSetGallery({ canManage }: { canManage: boolean }) 
               </div>
               <div className="flex items-center gap-4 pt-2 border-t border-border/50 text-xs">
                 <span className="flex items-center gap-1.5 text-os-muted">
-                  <DollarSign size={12} className="text-os-lime" /> {fmtCurrency(set.overview.spend)}
+                  <DollarSign size={12} className="text-os-lime" /> ใช้ {fmtCurrency(set.overview.spend)}
                 </span>
                 <span className="flex items-center gap-1.5 text-os-muted">
-                  <MessageCircle size={12} className="text-os-text" /> {set.overview.inbox.toLocaleString("th-TH")}
+                  <MessageCircle size={12} className="text-os-text" /> {set.overview.inbox.toLocaleString("th-TH")} แชท
                 </span>
                 <span className="flex items-center gap-1.5 text-os-muted">
-                  <UsersIcon size={12} className="text-os-text" /> {set.overview.leads.toLocaleString("th-TH")}
+                  <UsersIcon size={12} className="text-os-text" /> {set.overview.leads.toLocaleString("th-TH")} ลีด
                 </span>
               </div>
               <p className="text-[10px] text-os-muted/60">7 วันล่าสุด</p>

@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useMyName } from "@/lib/use-my-name";
 import Link from "next/link";
+import { FLAG_LABELS } from "@/lib/page-status";
 import { ArrowDownRight, ArrowUpRight, Check, ChevronDown, Gauge, Info, Loader2, Pencil, Search, UserRound, X } from "lucide-react";
 
 // ── Types (mirror /api/accounts) ─────────────────────────────────────────────
@@ -38,7 +39,7 @@ const STATUS: Record<Status, { label: string; dot: string; chip: string }> = {
 // Same colours as the daily report: under ฿150 green, ฿150–200 yellow, over ฿200 red.
 const cpiTone = (c: number | null) =>
   c == null ? "bg-white/[0.06] text-os-muted" : c < 150 ? "bg-emerald-400/15 text-emerald-300" : c <= 200 ? "bg-amber-400/15 text-amber-200" : "bg-rose-400/15 text-rose-300";
-const CRITERIA = ["แชท 3 วันลด ≥20%", "ค่าแชท 3 วันแพงขึ้น ≥25%", "เมื่อวานแย่ผิดปกติ", "แชท 28 วันลด ≥15%"];
+const CRITERIA = ["แชท 3 วันลด ≥20%", "ค่าแชท 3 วันแพงขึ้น ≥25%", "เมื่อวานแชทน้อยหรือแพงผิดปกติ", "แชท 28 วันลด ≥15%"];
 const isNv = (name: string) => /\bnv\b/i.test(name);
 
 // ── 28-day chart: grey daily line, 7-day average coloured up/down ────────────
@@ -124,11 +125,17 @@ function OwnerChip({ a, canEdit, known, onSaved }: { a: Account; canEdit: boolea
 }
 
 // Short names for the 4 rules, shown on a row only when the page breaks them.
-const CRITERIA_SHORT = ["แชท 3 วันลด", "ค่าแชทแพงขึ้น", "เมื่อวานแย่", "แชท 28 วันลด"];
-const ROW_COLS = "lg:grid-cols-[minmax(0,1fr)_88px_104px_88px_96px_minmax(0,0.9fr)_28px]";
+const CRITERIA_SHORT = FLAG_LABELS;
+const ROW_COLS = "lg:grid-cols-[minmax(0,1fr)_88px_104px_88px_150px_minmax(0,0.9fr)_28px]";
 
+// The change in chats over 28 days. A page with almost nothing before, or
+// nothing now, gets words instead of a percentage nobody can read (815%, -100%).
 function Pct({ a }: { a: Account }) {
-  if (a.inboxPct == null) return <span className="rounded-full bg-os-violet/15 px-2 py-0.5 text-[11px] font-semibold text-os-violet">ใหม่</span>;
+  const word = (t: string, tone = "bg-os-violet/15 text-os-violet") =>
+    <span className={`whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-semibold ${tone}`}>{t}</span>;
+  if (a.inboxPct == null) return word("เพจใหม่");
+  if (a.inbox28 === 0) return word(a.spend28 > 0 ? "ไม่มีแชทเลย" : "หยุดแอดแล้ว", "bg-white/[0.06] text-os-muted");
+  if (a.inboxPct >= 300) return word(`เพิ่ม ${fmt(a.inboxPct / 100 + 1, 0)} เท่า`, "bg-emerald-400/15 text-emerald-300");
   return (
     <span className={`inline-flex items-center gap-0.5 font-semibold ${a.inboxPct >= 0 ? "text-emerald-300" : "text-rose-300"}`}>
       {a.inboxPct >= 0 ? <ArrowUpRight size={14} /> : <ArrowDownRight size={14} />}{fmt(Math.abs(a.inboxPct))}%
@@ -142,7 +149,7 @@ function AccountRow({ a, days, canEdit, known, onOwner }: { a: Account; days: st
   const [open, setOpen] = useState(false);
   const st = STATUS[a.status];
   const why = CRITERIA_SHORT.filter((_, i) => a.flags[i]);
-  const cpi = <span className={`inline-block rounded-md px-1.5 font-semibold ${cpiTone(a.yCpi)}`}>{a.yCpi == null ? (a.ySpend > 0 ? "ไม่มีแชท" : "–") : baht(a.yCpi)}</span>;
+  const cpi = <span className={`inline-block rounded-md px-1.5 font-semibold ${cpiTone(a.yCpi)}`}>{a.yCpi == null ? (a.ySpend > 0 ? "ไม่มีแชท" : "ไม่ได้ยิง") : baht(a.yCpi)}</span>;
   return (
     <div className={`border-t border-white/[0.05] first:border-t-0 ${open ? "bg-white/[0.02]" : ""}`}>
       <button onClick={() => setOpen(o => !o)} aria-expanded={open}
@@ -160,13 +167,13 @@ function AccountRow({ a, days, canEdit, known, onOwner }: { a: Account; days: st
           <span>แชท <b className="text-os-text">{fmt(a.yInbox)}</b></span>
           <span className="text-[12px]">{cpi}</span>
           <span>ลีด <b className="text-os-lime">{fmt(a.yLeads)}</b></span>
-          <span>28 วัน <Pct a={a} /></span>
+          <span>28 วัน {fmt(a.inbox28)} แชท <Pct a={a} /></span>
         </span>
         {/* Desktop columns */}
         <span className="hidden text-right text-[14px] font-semibold text-os-text lg:block">{fmt(a.yInbox)}</span>
         <span className="hidden text-right text-[13px] lg:block">{cpi}</span>
         <span className="hidden text-right text-[14px] font-semibold text-os-lime lg:block">{fmt(a.yLeads)}</span>
-        <span className="hidden text-right text-[13px] lg:block"><Pct a={a} /></span>
+        <span className="hidden text-right text-[13px] lg:block"><span className="mr-1.5 text-os-text">{fmt(a.inbox28)}</span><Pct a={a} /></span>
         <span className={`col-span-2 flex flex-wrap gap-1 pl-[22px] lg:col-span-1 lg:pl-0 ${why.length ? "" : "hidden lg:flex"}`}>
           {why.map(w => <span key={w} className="rounded-full bg-rose-400/15 px-2 py-0.5 text-[11px] font-medium text-rose-300">{w}</span>)}
         </span>
@@ -332,8 +339,8 @@ export default function AccountsPage() {
             <span className="text-right">แชทเมื่อวาน</span>
             <span className="text-right">ค่าแชทเมื่อวาน</span>
             <span className="text-right">ลีดเมื่อวาน</span>
-            <span className="text-right">แชท 28 วัน</span>
-            <span>ติดเกณฑ์</span>
+            <span className="text-right">แชท 28 วัน · เทียบ 28 วันก่อน</span>
+            <span>ทำไมต้องดู</span>
             <span />
           </div>
           {shown.map(a => <AccountRow key={a.pageId} a={a} days={data.days} canEdit={data.canEditOwners} known={people} onOwner={o => setOwnerEdits(m => ({ ...m, [a.pageId]: o }))} />)}
@@ -347,9 +354,11 @@ export default function AccountsPage() {
           <ChevronDown size={14} className="ml-auto transition group-open:rotate-180" />
         </summary>
         <div className="space-y-1 px-4 pb-4 pl-10">
-          <p>สถานะใช้ 3 ข้อเดียวกับรายงาน Inbox รายวัน: <b>1</b> แชท 28 วันลด 15% ขึ้นไปเทียบ 28 วันก่อน · <b>2</b> แชทต่อวันลด 2 สัปดาห์ติด · <b>3</b> ค่าแชทสัปดาห์ล่าสุดแพงกว่า 3 สัปดาห์ก่อน 30% ขึ้นไป</p>
+          <p>สถานะดูจาก 4 ข้อ (ข้อ 1–3 เทียบ 3 วันล่าสุดและเมื่อวาน กับ 7 วันก่อนหน้านั้น):</p>
+          <p><b>1</b> แชทต่อวันลด 20% ขึ้นไป · <b>2</b> ค่าแชทแพงขึ้น 25% ขึ้นไป · <b>3</b> เมื่อวานแชทน้อยกว่าปกติ 40% ขึ้นไป หรือค่าแชทแพงกว่าปกติ 50% ขึ้นไป หรือใช้เงินแต่ไม่ได้แชทเลย · <b>4</b> แชท 28 วันลด 15% ขึ้นไปเทียบ 28 วันก่อน</p>
+          <p>ติดข้อ 1–3 ตั้งแต่ 2 ข้อ = วิกฤต (ระบบสร้างงานในหน้างานวันนี้ให้เอง) · ติด 1 ข้อ หรือติดแค่ข้อ 4 = เฝ้าระวัง</p>
+          <p>ค่าแชทเมื่อวาน: เขียวต่ำกว่า ฿150 · เหลือง ฿150–200 · แดงเกิน ฿200 · เส้นหนาในกราฟ = เฉลี่ย 7 วัน (เขียวขึ้น แดงลง)</p>
           <p>ที่มาของตัวเลข (เหมือนกันทุกหน้า): งบ แชท และลีด มาจาก Meta · ปิดและคิว มาจากแชทใน Pancake</p>
-          <p>ดูไวขึ้น: เทียบ 3 วันล่าสุดและเมื่อวานกับ 7 วันก่อนหน้า · ติดข้อ 1–3 ตั้งแต่ 2 ข้อ = วิกฤต (สร้างงานในงานวันนี้ให้เอง) · ติด 1 ข้อ หรือติดแค่ข้อ 4 = เฝ้าระวัง · ข้อที่ติดเป็นสีแดง · ค่าแชทเมื่อวาน: เขียวต่ำกว่า ฿150 เหลือง ฿150–200 แดงเกิน ฿200 · เส้นหนาในกราฟ = เฉลี่ย 7 วัน (เขียวขึ้น แดงลง)</p>
         </div>
       </details>
     </div>

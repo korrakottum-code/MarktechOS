@@ -230,11 +230,11 @@ function AdminContent() {
             <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-os-lime/20 to-gold-600/10 flex items-center justify-center border border-os-lime/20">
               <Users size={20} className="text-os-lime" />
             </div>
-            จัดการระบบ
+            ผู้ใช้และสิทธิ์
           </h1>
           <p className="text-sm text-os-muted mt-1">
             {tab === "users"
-              ? "กำหนดสิทธิ์การเข้าถึง Page สำหรับแต่ละผู้ใช้"
+              ? "เพิ่มคนเข้าระบบ กำหนดตำแหน่ง และเลือกว่าลูกค้าแต่ละรายเห็นเพจไหนบ้าง"
               : tab === "sync"
               ? "เลือกบัญชีและช่วงวันที่ก่อนดึงข้อมูลจาก Meta"
               : "เลือกเพจที่จะแสดงบนหน้าเวลาตอบแชท (สาธารณะ)"}
@@ -255,7 +255,7 @@ function AdminContent() {
       <div className="flex gap-1.5 border-b border-border">
         {([
           ["users", "ผู้ใช้งาน"],
-          ["sync", "Sync ข้อมูล Ads"],
+          ["sync", "ดึงข้อมูลแอด"],
           ["pancake", "เวลาตอบแชท (Pancake)"],
         ] as const).map(([value, label]) => (
           <button key={value} type="button" onClick={() => setTab(value)}
@@ -316,9 +316,9 @@ function AdminContent() {
             <thead>
               <tr className="border-b border-border">
                 <th className="text-left px-4 py-3 text-[11px] font-bold text-os-muted uppercase tracking-wider">ผู้ใช้</th>
-                <th className="text-left px-4 py-3 text-[11px] font-bold text-os-muted uppercase tracking-wider">Role</th>
-                <th className="text-left px-4 py-3 text-[11px] font-bold text-os-muted uppercase tracking-wider">สิทธิ์เข้าถึง Pages</th>
-                <th className="text-left px-4 py-3 text-[11px] font-bold text-os-muted uppercase tracking-wider">Login ล่าสุด</th>
+                <th className="text-left px-4 py-3 text-[11px] font-bold text-os-muted uppercase tracking-wider">ตำแหน่ง</th>
+                <th className="text-left px-4 py-3 text-[11px] font-bold text-os-muted uppercase tracking-wider">เห็นเพจไหนบ้าง</th>
+                <th className="text-left px-4 py-3 text-[11px] font-bold text-os-muted uppercase tracking-wider">เข้าระบบล่าสุด</th>
                 <th className="text-right px-4 py-3 text-[11px] font-bold text-os-muted uppercase tracking-wider">จัดการ</th>
               </tr>
             </thead>
@@ -334,7 +334,9 @@ function AdminContent() {
                   <td className="px-4 py-3">{getRoleBadge(u.role)}</td>
                   <td className="px-4 py-3">
                     {u.role === "client" && u.allowedPages.length > 0 ? (
-                      <div className="flex flex-wrap gap-1">
+                      <details className="group/pages">
+                      <summary className="cursor-pointer list-none text-xs text-os-text hover:text-os-lime">{u.allowedPages.length} เพจ <span className="text-os-faint">· กดเพื่อดูรายชื่อ</span></summary>
+                      <div className="mt-1.5 flex flex-wrap gap-1">
                         {u.allowedPages.map(pid => {
                           const page = allPages.find(p => p.pageId === pid);
                           return (
@@ -344,10 +346,11 @@ function AdminContent() {
                           );
                         })}
                       </div>
+                      </details>
                     ) : u.role === "client" ? (
-                      <span className="text-xs text-amber-400/80">⚠️ ยังไม่กำหนด</span>
+                      <span className="text-xs text-amber-400/80">⚠️ ยังไม่ได้เลือกเพจ (ยังไม่เห็นอะไร)</span>
                     ) : (
-                      <span className="text-xs text-os-muted">ทั้งหมด</span>
+                      <span className="text-xs text-os-muted">ทุกเพจ (ทีมงาน)</span>
                     )}
                   </td>
                   <td className="px-4 py-3 text-xs text-os-muted">
@@ -356,7 +359,7 @@ function AdminContent() {
                       : "—"}
                   </td>
                   <td className="px-4 py-3">
-                    <div className="flex items-center justify-end gap-1.5 opacity-0 group-hover:opacity-100 transition-opacity">
+                    <div className="flex items-center justify-end gap-1.5 opacity-60 group-hover:opacity-100 transition-opacity">
                       <button
                         onClick={() => openEditModal(u)}
                         className="p-1.5 rounded-lg hover:bg-os-lime/15 text-os-muted hover:text-os-lime transition-colors"
