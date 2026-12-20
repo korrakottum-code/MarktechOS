@@ -134,8 +134,9 @@ const SORTS: { k: SortKey; label: string; first: 1 | -1 }[] = [
   { k: "leads", label: "ลีดเมื่อวาน", first: -1 },
   { k: "pct", label: "แชท 28 วัน", first: 1 },
 ];
+// Spend with no chats counts as the most expensive cost per chat, so it is not hidden at the bottom.
 const sortVal = (a: Account, k: SortKey): number | string | null =>
-  k === "name" ? a.pageName : k === "inbox" ? a.yInbox : k === "cpi" ? a.yCpi : k === "leads" ? a.yLeads : k === "pct" ? a.inboxPct : null;
+  k === "name" ? a.pageName : k === "inbox" ? a.yInbox : k === "cpi" ? (a.yCpi ?? (a.ySpend > 0 ? Infinity : null)) : k === "leads" ? a.yLeads : k === "pct" ? a.inboxPct : null;
 
 // Short names for the 4 rules, shown on a row only when the page breaks them.
 const CRITERIA_SHORT = ["แชท 3 วันลด", "ค่าแชทแพงขึ้น", "เมื่อวานแย่", "แชท 28 วันลด"];
@@ -350,8 +351,11 @@ export default function AccountsPage() {
         )}
         <select value={`${sort.k}:${sort.dir}`} onChange={e => { const [k, d] = e.target.value.split(":"); setSort({ k: k as SortKey, dir: Number(d) as 1 | -1 }); }}
           className="w-fit rounded-xl bg-os-card px-3 py-2.5 text-[13px] text-os-text outline-none ring-1 ring-white/[0.06] focus:ring-os-lime/50 lg:hidden">
-          {SORTS.flatMap(x => x.k === "status" ? [<option key="status" value="status:1">เรียง: สถานะ (แย่ก่อน)</option>] : x.k === "name" ? [<option key="name" value="name:1">เรียง: ชื่อเพจ</option>] :
-            [<option key={`${x.k}-1`} value={`${x.k}:-1`}>เรียง: {x.label} มากไปน้อย</option>, <option key={`${x.k}1`} value={`${x.k}:1`}>เรียง: {x.label} น้อยไปมาก</option>])}
+          {SORTS.flatMap(x => x.k === "status"
+            ? [<option key="s1" value="status:1">เรียง: สถานะ (แย่ก่อน)</option>, <option key="s-1" value="status:-1">เรียง: สถานะ (ดีก่อน)</option>]
+            : x.k === "name"
+              ? [<option key="n1" value="name:1">เรียง: ชื่อเพจ ก–ฮ</option>, <option key="n-1" value="name:-1">เรียง: ชื่อเพจ ฮ–ก</option>]
+              : [<option key={`${x.k}-1`} value={`${x.k}:-1`}>เรียง: {x.label} มากไปน้อย</option>, <option key={`${x.k}1`} value={`${x.k}:1`}>เรียง: {x.label} น้อยไปมาก</option>])}
         </select>
         <div className="relative lg:ml-auto lg:w-[280px]">
           <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-os-faint" />
