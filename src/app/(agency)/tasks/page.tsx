@@ -76,7 +76,7 @@ function MeetingForm({ people, onAdded }: { people: string[]; onAdded: (t: TeamT
         <button onClick={() => setRows(rs => [...rs, blank()])} className="rounded-xl px-3 py-2 text-[13px] text-os-muted ring-1 ring-white/[0.08] hover:text-os-text">+ เพิ่มแถว</button>
         <button onClick={save} disabled={state.busy}
           className="flex items-center gap-2 rounded-xl bg-gradient-to-r from-os-lime to-os-lime-strong px-4 py-2 text-sm font-bold text-os-bg disabled:opacity-50">
-          {state.busy ? <Loader2 size={15} className="animate-spin" /> : <Check size={15} />} บันทึก {filled.length || ""} งาน
+          {state.busy ? <Loader2 size={15} className="animate-spin" /> : <Check size={15} />} {filled.length ? `บันทึก ${filled.length} งาน` : "บันทึกงาน"}
         </button>
         {state.msg && <span className={`text-[13px] ${state.error ? "text-rose-300" : "text-emerald-300"}`}>{state.msg}</span>}
       </div>

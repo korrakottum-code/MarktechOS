@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/server/prisma";
 import { AuthenticationError, getPageAccessForCurrentUser } from "@/lib/server/allowed-pages";
-import { diagnose, fastChecks, type FunnelDay } from "@/lib/page-status";
+import { diagnose, fastChecks, FLAG_LABELS, type FunnelDay } from "@/lib/page-status";
 
 // ── GET /api/actions ─────────────────────────────────────────────────────────
 // "What the team must do today, and by when." Every task comes from a fixed
@@ -133,7 +133,8 @@ export async function GET() {
       id: `meta-wide-${day}`, level: "urgent", area: "ads", who: "adOpt", due: "ก่อน 11:00 วันนี้",
       pageId: "", pageName: `${spikes.length} เพจพร้อมกัน`,
       title: "ค่าแชทพุ่งหลายเพจในวันเดียว น่าจะเป็นที่ Meta ไม่ใช่เพจใดเพจหนึ่ง",
-      evidence: spikes.map(r => pageName(r.pageId)).slice(0, 8).join(", "),
+      // The pages are listed here with their numbers instead of one more task each.
+      evidence: spikes.map(r => `${pageName(r.pageId)} ${baht(r.s0 / r.i0)}/แชท (ปกติ ${baht(r.s7 / r.i7)})`).join(" · "),
       todo: [
         "อย่าเพิ่งปิดหรือปรับแอดทีละเพจ ดูต่ออีก 1 วันก่อน",
         "เช็กว่า CPM ขึ้นพร้อมกันทุกบัญชีไหม และ Meta มีประกาศปัญหาหรือเปล่า",
@@ -141,7 +142,7 @@ export async function GET() {
       ],
     });
   }
-  for (const r of spikes) {
+  for (const r of metaWide ? [] : spikes) {
     const cpi0 = r.s0 / r.i0, cpi7 = r.s7 / r.i7;
     items.push({
       id: `cpi-${r.pageId}-${day}`, level: metaWide ? "today" : "urgent", area: "ads", who: "adOpt",
@@ -184,7 +185,7 @@ export async function GET() {
     if (!daily.has(r.pageId)) daily.set(r.pageId, new Map());
     daily.get(r.pageId)!.set(r.date, { spend: r.spend, inbox: r.inbox, impressions: r.impressions, clicks: r.clicks });
   }
-  const covered = new Set(items.filter(i => i.area === "ads").map(i => i.pageId));
+  const covered = new Set([...items.filter(i => i.area === "ads").map(i => i.pageId), ...(metaWide ? spikes.map(r => r.pageId) : [])]);
   for (const [pageId, m] of daily) {
     if (covered.has(pageId)) continue;
     const series = tenDays.map(d => m.get(d) ?? { spend: 0, inbox: 0, impressions: 0, clicks: 0 });
@@ -202,7 +203,8 @@ export async function GET() {
     items.push({
       id: `red-${pageId}-${day}`, level: "urgent", area: "ads", who: "adOpt", due: "ก่อน 12:00 วันนี้",
       pageId, pageName: pageName(pageId),
-      title: "เพจเป็นสีแดงในภาพรวมบัญชี",
+      // Say what is wrong, not which colour the page is.
+      title: FLAG_LABELS.slice(0, 3).filter((_, i) => f.flags[i]).join(" และ "),
       evidence: why + causeText,
       todo: [
         ...causes.slice(0, 2).map(c => c.fix),

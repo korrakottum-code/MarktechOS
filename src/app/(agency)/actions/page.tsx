@@ -5,6 +5,7 @@ import { useMyName } from "@/lib/use-my-name";
 import Link from "next/link";
 import TaskLine from "@/components/agency/TaskLine";
 import { dueBucket, type TeamTask } from "@/lib/agency/tasks";
+import { thDate } from "@/lib/thai-date";
 import {
   AlertOctagon, ArrowUpRight, CalendarClock, Check, ChevronDown, Clock, Loader2,
   Megaphone, MessageCircle, Server, Sparkles,
@@ -25,7 +26,7 @@ interface ActionsData {
 }
 
 const WHO_LABEL: Record<Who, string> = {
-  am: "AM", ae: "AE", pm: "Project Manager", adOpt: "Ad Opt", graphic: "Graphic",
+  am: "ผู้ดูแลลูกค้า (AM)", ae: "ดูแลบัญชี (AE)", pm: "หัวหน้าโปรเจกต์", adOpt: "คนยิงแอด", graphic: "กราฟิก",
   clinicAdmin: "แอดมินคลินิก", tech: "ทีมระบบ",
 };
 const WHO_ORDER: Who[] = ["am", "ae", "pm", "adOpt", "graphic", "clinicAdmin", "tech"];
@@ -136,6 +137,44 @@ function TaskRow({ item, done, onToggle }: { item: ActionItem; done: boolean; on
   );
 }
 
+// Tasks of the same kind (same title once numbers are left out) sit in one card,
+// so 20 pages with "ลูกค้าให้เบอร์แล้วแต่ยังไม่ได้คิว" read as one job, not 20.
+function groupTasks(list: ActionItem[]) {
+  const groups: { key: string; title: string; items: ActionItem[] }[] = [];
+  const byKey = new Map<string, { key: string; title: string; items: ActionItem[] }>();
+  for (const i of list) {
+    const key = i.title.replace(/[\d,]+/g, "#");
+    let g = byKey.get(key);
+    if (!g) { g = { key, title: i.title.replace(/\s*[\d,]+\s*คน$/, ""), items: [] }; byKey.set(key, g); groups.push(g); }
+    g.items.push(i);
+  }
+  return groups;
+}
+
+function TaskGroup({ title, items, done, onToggle }: { title: string; items: ActionItem[]; done: Record<string, boolean>; onToggle: (id: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const left = items.filter(i => !done[i.id]).length;
+  const people = items.reduce((n, i) => n + (Number(i.title.match(/([\d,]+)\s*คน$/)?.[1]?.replace(/,/g, "")) || 0), 0);
+  const L = LEVEL_STYLE[items[0].level];
+  return (
+    <div className="overflow-hidden rounded-2xl bg-white/[0.025] ring-1 ring-white/[0.06]">
+      <button onClick={() => setOpen(o => !o)} className="relative flex w-full items-start gap-3 py-3.5 pl-4 pr-3 text-left hover:bg-white/[0.03] sm:pl-5 sm:pr-4">
+        <span className={`absolute left-0 top-0 h-full w-[3px] ${L.bar}`} />
+        <div className="min-w-0 flex-1">
+          <p className="text-[15px] font-semibold text-os-text">{title} <span className="font-normal text-os-muted">· {items.length} เพจ{people ? ` · รวม ${people} คน` : ""}</span></p>
+          {items.every(i => i.evidence === items[0].evidence)
+            ? <p className="mt-1 text-[13px] text-os-muted">{items[0].evidence}</p>
+            : <p className="mt-1 truncate text-[13px] text-os-muted">{items.map(i => i.pageName).join(" · ")}</p>}
+          <p className="mt-1 text-[12px] text-os-faint">เหลือ {left} จาก {items.length} เพจ · กดเพื่อดูทีละเพจ</p>
+        </div>
+        <span className={`hidden shrink-0 items-center gap-1 rounded-full px-2.5 py-0.5 text-[12px] font-medium sm:inline-flex ${L.soft} ${L.text}`}><Clock size={11} /> {items[0].due}</span>
+        <ChevronDown size={16} className={`mt-1 shrink-0 text-os-muted transition-transform ${open ? "rotate-180" : ""}`} />
+      </button>
+      {open && <div className="space-y-2 px-3 pb-3">{items.map(i => <TaskRow key={i.id} item={i} done={!!done[i.id]} onToggle={() => onToggle(i.id)} />)}</div>}
+    </div>
+  );
+}
+
 export default function ActionsPage() {
   const [result, setResult] = useState<{ data: ActionsData | null; error: string | null } | null>(null);
   const [who, setWho] = useState<Who | "all">("all");
@@ -193,7 +232,8 @@ export default function ActionsPage() {
     (who === "all" || i.who === who) && (person === "all" || i.level === "routine" || i.owner === person)), [all, who, person]);
   const tasks = items.filter(i => i.level !== "routine");
   const routine = items.filter(i => i.level === "routine");
-  const doneCount = items.filter(i => done[i.id]).length;
+  // Count only the tasks in the lists, so "done of total" matches ด่วน + วันนี้.
+  const doneCount = tasks.filter(i => done[i.id]).length;
   const whoCounts = useMemo(() => {
     const c: Partial<Record<Who, number>> = {};
     for (const i of all) if (i.level !== "routine" && !done[i.id]) c[i.who] = (c[i.who] ?? 0) + 1;
@@ -223,7 +263,7 @@ export default function ActionsPage() {
             <h1 className="mt-3 text-[28px] font-bold tracking-tight text-os-text">งานวันนี้</h1>
             <p className="mt-1 max-w-xl text-sm text-os-muted">
               ระบบเช็กทุกบัญชีให้ตอนเช้า แล้วบอกว่าใครต้องทำอะไร ภายในกี่โมง
-              {data && <> · ตัวเลขแอดของ {data.adsDay} เทียบ 7 วันก่อนหน้า</>}
+              {data && <> · ตัวเลขแอดของ {thDate(data.adsDay)} เทียบเฉลี่ย 7 วันก่อนหน้า</>}
             </p>
           </div>
           {data && (
@@ -240,10 +280,11 @@ export default function ActionsPage() {
                 </div>
               ))}
               <div className="flex items-center gap-3 rounded-2xl bg-white/[0.04] py-2 pl-2 pr-4 ring-1 ring-white/[0.06]">
-                <Ring done={doneCount} total={items.length} />
+                <Ring done={doneCount} total={tasks.length} />
                 <div>
-                  <p className="text-[12px] text-os-muted">ทำเสร็จ</p>
-                  <p className="text-sm font-semibold text-os-text">{items.length ? Math.round((doneCount / items.length) * 100) : 0}%</p>
+                  <p className="text-[12px] text-os-muted">ทำเสร็จ {doneCount} จาก {tasks.length} งาน</p>
+                  <p className="text-sm font-semibold text-os-text">{tasks.length ? Math.round((doneCount / tasks.length) * 100) : 0}%</p>
+                  <p className="mt-0.5 max-w-[150px] text-[11px] leading-snug text-os-faint">ติ๊กจำไว้ในเครื่องนี้เท่านั้น คนอื่นไม่เห็น</p>
                 </div>
               </div>
             </div>
@@ -309,7 +350,9 @@ export default function ActionsPage() {
                       <h2 className="text-sm font-semibold text-os-text">{LEVEL_STYLE[l].label}</h2>
                       <span className="text-[12px] text-os-muted">{LEVEL_STYLE[l].note} · {list.length} งาน</span>
                     </div>
-                    {list.map(i => <TaskRow key={i.id} item={i} done={!!done[i.id]} onToggle={() => toggle(i.id)} />)}
+                    {groupTasks(list).map(g => g.items.length >= 3
+                      ? <TaskGroup key={g.key} title={g.title} items={g.items} done={done} onToggle={toggle} />
+                      : g.items.map(i => <TaskRow key={i.id} item={i} done={!!done[i.id]} onToggle={() => toggle(i.id)} />))}
                   </section>
                 );
               })}
@@ -348,7 +391,7 @@ export default function ActionsPage() {
                         <span className="truncate text-[13px] text-os-text" title={p.name}>{p.name}</span>
                         <span className="flex shrink-0 items-center gap-1">
                           {p.urgent > 0 && <span className="rounded-full bg-rose-400/10 px-2 py-0.5 text-[11px] text-rose-300">ด่วน {p.urgent}</span>}
-                          {p.n - p.urgent > 0 && <span className="rounded-full bg-amber-400/10 px-2 py-0.5 text-[11px] text-amber-200">{p.n - p.urgent}</span>}
+                          {p.n - p.urgent > 0 && <span className="rounded-full bg-amber-400/10 px-2 py-0.5 text-[11px] text-amber-200">วันนี้ {p.n - p.urgent}</span>}
                         </span>
                       </li>
                     ))}
@@ -357,7 +400,7 @@ export default function ActionsPage() {
               )}
 
               <p className="px-2 text-[11px] leading-relaxed text-os-muted/70">
-                ทุกงานมาจากกฎที่ตั้งไว้ ไม่ได้ให้ AI เดา · งานของเพจไหนขึ้นชื่อผู้ดูแลเพจนั้น · ติ๊กเสร็จของงานจากกฎจำไว้ในเครื่องนี้และเริ่มใหม่ทุกวัน ส่วนงานที่มอบหมายบันทึกในระบบ
+                ทุกงานมาจากกฎที่ตั้งไว้ ไม่ได้ให้ AI เดา · งานของเพจไหนขึ้นชื่อผู้ดูแลเพจนั้น · ติ๊กเสร็จของงานในหน้านี้จำไว้ในเครื่องนี้และเริ่มใหม่ทุกวัน ส่วนงานที่มอบหมายบันทึกในระบบ ทุกคนเห็น
               </p>
             </aside>
           </div>
