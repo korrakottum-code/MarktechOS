@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Check, FileSpreadsheet, Info, Link2, Loader2, Search, ShieldCheck, Upload } from "lucide-react";
+import { Check, ChevronDown, FileSpreadsheet, Info, Link2, Loader2, Search, ShieldCheck, Upload } from "lucide-react";
 import type { SheetBooking } from "@/lib/queue-sheet";
 import { QUEUE_PRESETS, presetForFile } from "@/lib/queue-presets";
 
@@ -308,7 +308,7 @@ export default function QueueMatchPage() {
   const funnel = [
     { label: "คิวในชีต", value: total.bookings, sub: `${data?.clinics.length ?? 0} คลินิก`, cls: "from-sky-400/80 to-sky-500/60" },
     { label: "มาจากแชท", value: fromChat, sub: `${pct(fromChat, total.bookings)} ของคิว`, cls: "from-violet-400/80 to-violet-500/60" },
-    { label: "ระบบจับได้ว่าปิด", value: total.closed, sub: `${pct(total.closed, fromChat)} ของคิวจากแชท`, cls: "from-emerald-400/80 to-emerald-500/60" },
+    { label: "ระบบนับว่าปิด", value: total.closed, sub: `${pct(total.closed, fromChat)} ของคิวที่มาจากแชท`, cls: "from-emerald-400/80 to-emerald-500/60" },
   ];
 
   return (
@@ -342,9 +342,6 @@ export default function QueueMatchPage() {
           </div>
         </div>
       </div>
-
-      <BulkPanel onDone={() => setReload(n => n + 1)} />
-      <UploadPanel pages={pages} onDone={() => setReload(n => n + 1)} />
 
       {result?.error && <div className="rounded-2xl bg-rose-500/10 p-4 text-sm text-rose-300 ring-1 ring-rose-500/30">{result.error}</div>}
       {loading && !data && <div className="flex items-center gap-2 text-sm text-os-muted"><Loader2 size={16} className="animate-spin" /> กำลังโหลด…</div>}
@@ -384,8 +381,8 @@ export default function QueueMatchPage() {
             {/* Gauges */}
             <div className="grid grid-cols-2 gap-4">
               {[
-                { label: "คิวที่มาจากแชท", v: ratio(fromChat, total.bookings), color: "text-violet-400", sub: `${fmt(fromChat)} จาก ${fmt(total.bookings)} คิว` },
-                { label: "ปิดในแชทแล้วมีคิวจริง", v: ratio(total.confirmed, total.closes), color: "text-emerald-400", sub: `${fmt(total.confirmed)} จาก ${fmt(total.closes)} แชทที่ปิด` },
+                { label: "คิวที่มาจากแชท ระบบนับว่าปิดได้", v: ratio(total.closed, fromChat), color: "text-violet-400", sub: `${fmt(total.closed)} จาก ${fmt(fromChat)} คิว` },
+                { label: "แชทที่ระบบบอกว่าปิด มีคิวจริง", v: ratio(total.confirmed, total.closes), color: "text-emerald-400", sub: `${fmt(total.confirmed)} จาก ${fmt(total.closes)} แชท` },
               ].map(g => (
                 <div key={g.label} className="flex flex-col items-center justify-center rounded-[20px] bg-os-card p-5 text-center ring-1 ring-white/[0.06]">
                   <p className="text-[13px] text-os-muted">{g.label}</p>
@@ -398,7 +395,7 @@ export default function QueueMatchPage() {
               ))}
               <div className="col-span-2 flex items-start gap-2.5 rounded-2xl bg-white/[0.02] p-4 text-[12px] leading-relaxed text-os-muted ring-1 ring-white/[0.05]">
                 <Info size={14} className="mt-0.5 shrink-0 text-os-lime" />
-                <p>ตัวขวาบอกว่าตัวเลข &quot;ปิดได้&quot; ของระบบเชื่อได้แค่ไหน ถ้าต่ำ แปลว่าแชทที่ระบบนับว่าปิดหลายแชทไม่มีคิวจริงในชีต</p>
+                <p>สองตัวนี้บอกว่าตัวเลข &quot;ปิดได้&quot; ของระบบเชื่อได้แค่ไหน · ตัวซ้ายต่ำ = ลูกค้าได้คิวจริงแต่ระบบไม่นับว่าปิด (ระบบนับขาด) · ตัวขวาต่ำ = ระบบนับว่าปิดแต่ไม่มีคิวในชีต (ระบบนับเกิน)</p>
               </div>
             </div>
           </div>
@@ -420,8 +417,8 @@ export default function QueueMatchPage() {
                     <th className="px-5 py-2.5 font-medium lg:px-6">คลินิก</th>
                     <th className="px-3 py-2.5 text-right font-medium">คิว</th>
                     <th className="min-w-[220px] px-3 py-2.5 font-medium">คิวมาจากแชท</th>
-                    <th className="px-3 py-2.5 text-right font-medium">ระบบจับได้ว่าปิด</th>
-                    <th className="min-w-[180px] px-3 py-2.5 font-medium">ปิดในแชทแล้วมีคิวจริง</th>
+                    <th className="px-3 py-2.5 text-right font-medium">ระบบนับว่าปิด</th>
+                    <th className="min-w-[180px] px-3 py-2.5 font-medium">แชทที่ระบบบอกว่าปิด มีคิวจริง</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -432,7 +429,7 @@ export default function QueueMatchPage() {
                       <tr key={c.clinicKey} className="border-t border-white/[0.04] text-sm transition hover:bg-white/[0.02]">
                         <td className="px-5 py-3 lg:px-6">
                           <p className="font-semibold text-os-text">{c.clinicName}</p>
-                          <p className="text-[12px] text-os-muted">มีเบอร์ {pct(c.withPhone, c.bookings)}</p>
+                          <p className="text-[12px] text-os-muted">คิวที่มีเบอร์ {pct(c.withPhone, c.bookings)}</p>
                         </td>
                         <td className="px-3 py-3 text-right font-semibold text-os-text">{fmt(c.bookings)}</td>
                         <td className="px-3 py-3">
@@ -457,7 +454,7 @@ export default function QueueMatchPage() {
                     );
                   })}
                   {data.clinics.length === 0 && (
-                    <tr><td colSpan={5} className="px-6 py-10 text-center text-sm text-os-muted">ยังไม่มีชีตคิวของเดือนนี้ นำเข้าจากกล่องด้านบน</td></tr>
+                    <tr><td colSpan={5} className="px-6 py-10 text-center text-sm text-os-muted">ยังไม่มีชีตคิวของเดือนนี้ กด &quot;นำเข้าชีตคิว&quot; ด้านล่าง</td></tr>
                   )}
                 </tbody>
               </table>
@@ -476,6 +473,19 @@ export default function QueueMatchPage() {
           </div>
         </div>
       )}
+
+      {/* Folded once the month has sheets: most visits are to read the results. */}
+      {result && <details key={!data?.clinics.length ? "empty" : "has"} open={!data?.clinics.length} className="group rounded-[20px] bg-os-card ring-1 ring-white/[0.06]">
+        <summary className="flex cursor-pointer list-none items-center gap-2 px-5 py-4 text-[15px] font-semibold text-os-text hover:text-os-lime lg:px-6">
+          <Upload size={16} className="text-os-lime" /> นำเข้าชีตคิว
+          <span className="text-[12px] font-normal text-os-muted">ไฟล์ .xlsx ที่ดาวน์โหลดจาก Google Sheets · ทีละหลายคลินิก หรือทีละคลินิก</span>
+          <ChevronDown size={16} className="ml-auto text-os-faint transition group-open:rotate-180" />
+        </summary>
+        <div className="space-y-4 px-3 pb-4 lg:px-4">
+          <BulkPanel onDone={() => setReload(n => n + 1)} />
+          <UploadPanel pages={pages} onDone={() => setReload(n => n + 1)} />
+        </div>
+      </details>}
     </div>
   );
 }

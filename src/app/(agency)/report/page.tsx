@@ -16,6 +16,7 @@ import ReportSummary from "./ReportSummary";
 import { useExcludedPages } from "@/lib/use-excluded-pages";
 import ReportSetGallery from "./ReportSetGallery";
 import PagePicker from "@/components/agency/PagePicker";
+import { thRange } from "@/lib/thai-date";
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 function toISO(d: Date) { 
@@ -234,7 +235,7 @@ function StatusBadge({ p }: { p: PageRow }) {
 }
 // ─── Relative time helper ────────────────────────────────────────────────────
 function timeAgo(iso: string | null): string {
-  if (!iso) return "ยังไม่ได้ sync";
+  if (!iso) return "ยังไม่เคยดึง";
   const diff = Date.now() - new Date(iso).getTime();
   const mins = Math.floor(diff / 60000);
   if (mins < 1) return "เมื่อกี้";
@@ -686,7 +687,7 @@ function FacebookAdsDashboard() {
     if (syncingRef.current) return;
     syncingRef.current = true;
     setSyncing(true);
-    setSyncMsg("🔄 Syncing จาก Meta API...");
+    setSyncMsg("🔄 กำลังดึงตัวเลขล่าสุดจาก Meta…");
 
     // Capture the current lastSyncedAt before sync
     const beforeSync = meta?.lastSyncedAt ?? null;
@@ -714,9 +715,9 @@ function FacebookAdsDashboard() {
         try {
           const json = await res.json();
           if (!res.ok || json.error) {
-            finish(`⚠️ ${json.error || "Sync failed"}`);
+            finish(`⚠️ ${json.error || "ดึงข้อมูลไม่สำเร็จ"}`);
           } else {
-            finish(`✅ ${json.message ?? "Sync complete"}`);
+            finish(`✅ ${json.message ?? "ดึงข้อมูลเสร็จแล้ว"}`);
           }
         } catch {
           // Response wasn't JSON — polling will handle it
@@ -737,7 +738,7 @@ function FacebookAdsDashboard() {
         const newSyncedAt = data?.lastSyncedAt ?? null;
 
         if (newSyncedAt && newSyncedAt !== beforeSync) {
-          finish("✅ Sync เสร็จแล้ว");
+          finish("✅ ดึงข้อมูลเสร็จแล้ว");
           return;
         }
       } catch { /* keep trying */ }
@@ -748,7 +749,7 @@ function FacebookAdsDashboard() {
         if (done) return;
         done = true;
         if (syncIntervalRef.current) { clearInterval(syncIntervalRef.current); syncIntervalRef.current = null; }
-        setSyncMsg("⏱ Sync นานเกิน 5 นาที — ลอง refresh");
+        setSyncMsg("⏱ ดึงนานเกิน 5 นาที — ลองโหลดหน้าใหม่");
         setSyncing(false);
         syncingRef.current = false;
         setTimeout(() => setSyncMsg(null), 10000);
@@ -883,16 +884,12 @@ function FacebookAdsDashboard() {
       <div className="relative z-[9999] flex flex-col lg:flex-row lg:items-end justify-between gap-4 animate-fade-in">
         <div className="space-y-1">
           <div className="flex items-center gap-2 mb-2">
-            <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-os-lime/10 border border-os-lime/20">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-              <span className="text-[10px] font-bold text-os-lime ">แคมเปญที่วิ่งอยู่ {kpis.active}</span>
-            </div>
             <span className={`text-[10px] px-2.5 py-1 rounded-full border font-medium ${
               isStale
                 ? 'bg-amber-500/10 border-amber-500/20 text-amber-400'
                 : 'bg-os-lime/10 border-os-lime/20 text-os-lime'
             }`}>
-              {syncing ? '🔄 Syncing...' : `⏱ ${timeAgo(meta?.lastSyncedAt ?? null)}`}
+              {syncing ? '🔄 กำลังดึงข้อมูลแอด…' : `ดึงข้อมูลแอดล่าสุด ${timeAgo(meta?.lastSyncedAt ?? null)}`}
             </span>
           </div>
           <h1 className="text-[28px] font-bold text-os-text tracking-tight flex items-center gap-2">
@@ -900,7 +897,7 @@ function FacebookAdsDashboard() {
           </h1>
           <div className="flex flex-wrap items-center gap-3 pt-1">
             <PagePicker />
-            <p className="text-os-muted text-sm">{pages.length} เพจ · {raw.length} แคมเปญ</p>
+            <p className="text-os-muted text-sm">{thRange(since, until)} · มีแอดวิ่ง {pages.length} เพจ · {raw.length} แคมเปญ{kpis.active ? ` (ยังเปิดอยู่ ${kpis.active})` : ""}</p>
           </div>
         </div>
 
@@ -936,7 +933,7 @@ function FacebookAdsDashboard() {
             <div className="flex gap-2 shrink-0 sm:hidden">
               {!isClient && (
               <button onClick={handleSync} disabled={syncing}
-                title={`Sync ชุดนี้จาก Meta (${scopedAccountIds.length} บัญชี)`}
+                title={`ดึงตัวเลขล่าสุดจาก Meta (${scopedAccountIds.length} บัญชี)`}
                 className="flex items-center gap-2 px-3 py-1.5 bg-os-lime text-os-bg rounded-xl text-xs font-bold hover:brightness-110 transition-all disabled:opacity-60">
                 <RefreshCw size={12} className={syncing ? "animate-spin" : ""} />
               </button>
@@ -982,10 +979,10 @@ function FacebookAdsDashboard() {
           <div className="hidden sm:flex items-center ml-1">
             {!isClient && (
             <button onClick={handleSync} disabled={syncing}
-              title={`Sync ชุดนี้จาก Meta (${scopedAccountIds.length} บัญชี) — ดึงเฉพาะบัญชีที่อยู่ในชุดที่กำลังดูอยู่`}
+              title={`ดึงตัวเลขล่าสุดจาก Meta (${scopedAccountIds.length} บัญชี) — ดึงเฉพาะบัญชีที่อยู่ในชุดที่กำลังดูอยู่`}
               className="flex items-center gap-2 px-4 py-1.5 bg-os-lime text-os-bg rounded-xl text-sm font-bold hover:brightness-110 transition-all disabled:opacity-60">
               <RefreshCw size={14} className={syncing ? "animate-spin" : ""} />
-              {syncing ? "Syncing" : "Sync"}
+              {syncing ? "กำลังดึง…" : "ดึงข้อมูลใหม่"}
             </button>
             )}
 
@@ -993,7 +990,7 @@ function FacebookAdsDashboard() {
               onClick={handleExportPDFs} disabled={isExporting}
               className={`flex items-center gap-2 px-4 py-1.5 bg-os-violet text-os-bg rounded-xl text-sm font-bold hover:brightness-110 transition-all disabled:opacity-60 ${!isClient ? 'ml-2' : ''}`}>
               <Download size={14} />
-              {isExporting ? "Exporting..." : "Export PDF"}
+              {isExporting ? "กำลังทำ PDF…" : "ดาวน์โหลด PDF"}
             </button>
           </div>
         </div>
@@ -1463,7 +1460,7 @@ function FacebookAdsDashboard() {
                   <td colSpan={showExtraCols ? 10 : 7} className="px-6 py-16 text-center">
                     <div className="flex flex-col items-center gap-3 text-os-muted">
                       <Zap size={28} className="opacity-20" />
-                      <p className="text-sm">ยังไม่มีข้อมูล — เลือกช่วงวันที่แล้วกด Sync</p>
+                      <p className="text-sm">ยังไม่มีข้อมูล — เลือกช่วงวันที่แล้วกด &quot;ดึงข้อมูลใหม่&quot;</p>
                     </div>
                   </td>
                 </tr>
@@ -1586,7 +1583,7 @@ function FacebookAdsDashboard() {
                   <td colSpan={7} className="px-6 py-16 text-center">
                     <div className="flex flex-col items-center gap-3 text-os-muted">
                       <Zap size={28} className="opacity-20" />
-                      <p className="text-sm">{search ? `ไม่พบ campaign ที่ตรงกับ "${search}"` : "ยังไม่มีข้อมูล — เลือกช่วงวันที่แล้วกด Sync"}</p>
+                      <p className="text-sm">{search ? `ไม่พบแคมเปญที่ตรงกับ "${search}"` : "ยังไม่มีข้อมูล — เลือกช่วงวันที่แล้วกด \"ดึงข้อมูลใหม่\""}</p>
                     </div>
                   </td>
                 </tr>

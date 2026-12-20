@@ -82,3 +82,8 @@ export function diagnose(days: FunnelDay[]): Cause[] {
   // Worst first; only parts that fell by at least 10% count as a cause.
   return parts.filter(p => p.change <= -0.1).sort((a, b) => a.change - b.change);
 }
+
+// Short names for the four checks, in the same order as Account.flags
+// (3 fast checks, then the slow 28-day one). Every page uses these words so
+// the same problem reads the same everywhere.
+export const FLAG_LABELS = ["แชท 3 วันลด", "ค่าแชท 3 วันแพงขึ้น", "เมื่อวานแชทน้อยหรือแพง", "แชท 28 วันลด"] as const;

@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { thRange } from "@/lib/thai-date";
 import { ArrowDownRight, ArrowUpRight, Ban, Trophy } from "lucide-react";
 import type { AdsMetric } from "@/lib/app-data-types";
 
@@ -101,7 +102,7 @@ export default function ReportSummary({ current, creatives, since, until, pagesP
       {/* Numbers vs the period before */}
       <div className="relative overflow-hidden rounded-[20px] bg-gradient-to-br from-os-card via-os-card to-os-panel p-5 ring-1 ring-white/[0.06] sm:p-6">
         <div className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full bg-os-lime/10 blur-3xl" />
-        <p className="relative text-[12px] text-os-muted">เทียบกับ {len} วันก่อนหน้า ({prevSince} ถึง {prevUntil})</p>
+        <p className="relative text-[12px] text-os-muted">ตัวเลขเล็กใต้แต่ละช่อง = เปลี่ยนไปเท่าไหร่ เทียบกับ {len} วันก่อนหน้า ({thRange(prevSince, prevUntil)}) · สีเขียว = ดีขึ้น สีแดง = แย่ลง</p>
         <div className="relative mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
           {kpis.map(k => (
             <div key={k.label} className={card}>
@@ -126,9 +127,9 @@ export default function ReportSummary({ current, creatives, since, until, pagesP
                 <th className="px-5 py-2 text-left font-medium">เพจ</th>
                 <th className="hidden sm:table-cell px-3 py-2 text-right font-medium">ใช้เงิน</th>
                 <th className="px-3 py-2 text-right font-medium">แชท</th>
-                <th className="px-3 py-2 text-right font-medium">เทียบก่อนหน้า</th>
+                <th className="px-3 py-2 text-right font-medium">แชทเปลี่ยน</th>
                 <th className="px-3 py-2 text-right font-medium">ค่าแชท</th>
-                <th className="px-3 py-2 text-right font-medium">เทียบก่อนหน้า</th>
+                <th className="px-3 py-2 text-right font-medium">ค่าแชทเปลี่ยน</th>
                 <th className="hidden sm:table-cell px-5 py-2 text-right font-medium">ลีด</th>
               </tr>
             </thead>
@@ -159,7 +160,7 @@ export default function ReportSummary({ current, creatives, since, until, pagesP
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <section className="rounded-[20px] bg-os-card p-5 ring-1 ring-white/[0.06]">
           <h2 className="flex items-center gap-2 text-[15px] font-semibold text-os-text"><Trophy size={15} className="text-os-lime" /> แอดที่ได้แชทมากสุด</h2>
-          <p className="mt-0.5 text-[12px] text-os-faint">ควรเพิ่มงบหรือทำแบบคล้ายกัน</p>
+          <p className="mt-0.5 text-[12px] text-os-faint">ควรเพิ่มงบหรือทำแบบคล้ายกัน · ชื่อเพจอยู่ใต้ชื่อแอด</p>
           <AdGrid items={best} empty="ยังไม่มีแอดที่ได้แชท" />
         </section>
         <section className="rounded-[20px] bg-os-card p-5 ring-1 ring-white/[0.06]">
@@ -191,6 +192,7 @@ function AdGrid({ items, empty, bad }: { items: Creative[]; empty: string; bad?:
           </div>
           <div className="px-2.5 py-2">
             <p className="truncate text-[12px] font-semibold text-os-text" title={c.adName}>{c.adName}</p>
+            {!!c.pageNames?.length && <p className="truncate text-[11px] text-os-faint" title={c.pageNames.join(", ")}>{c.pageNames.join(", ")}</p>}
             <p className="mt-0.5 text-[11px] text-os-muted">{fmt(c.inbox)} แชท · <span className={bad ? "text-rose-300" : "text-os-lime"}>{c.inbox ? baht(c.cpi) : "ไม่มีแชท"}</span></p>
             <p className="text-[11px] text-os-faint">ใช้ {baht(c.spend)}</p>
           </div>

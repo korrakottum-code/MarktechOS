@@ -3,7 +3,6 @@
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { AlertTriangle, Info, Loader2, Route } from "lucide-react";
-import { ResponsiveContainer, Sankey, Tooltip } from "recharts";
 import PagePicker from "@/components/agency/PagePicker";
 import { useMyName } from "@/lib/use-my-name";
 
@@ -35,94 +34,152 @@ const hours = (h: number | null) =>
   h == null ? "—" : h < 1 ? `${Math.round(h * 60)} นาที` : h < 48 ? `${h.toFixed(1)} ชม.` : `${(h / 24).toFixed(1)} วัน`;
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
-// ── Flow (Sankey) ────────────────────────────────────────────────────────────
-// The props recharts passes to a custom Sankey node.
-interface NodeProps {
-  x: number; y: number; width: number; height: number;
-  payload: { name: string; value: number; depth: number; tone?: string };
-}
-const NODE_COLORS: Record<string, string> = {
-  start: "#38bdf8", good: "#34d399", mid: "#fbbf24", bad: "#fb7185", neutral: "#94a3b8",
-};
+// ── Where customers end up ───────────────────────────────────────────────────
+// Every percentage on this part of the page is "of all new customers", so the
+// numbers add up and can be compared with each other. Anything with another
+// base says so in words next to it.
+const TONE = {
+  good: { bar: "bg-emerald-400", dot: "bg-emerald-400", text: "text-emerald-300" },
+  good2: { bar: "bg-emerald-400/45", dot: "bg-emerald-400/45", text: "text-emerald-200" },
+  mid: { bar: "bg-amber-400", dot: "bg-amber-400", text: "text-amber-300" },
+  bad: { bar: "bg-rose-400", dot: "bg-rose-400", text: "text-rose-300" },
+  base: { bar: "bg-sky-400", dot: "bg-sky-400", text: "text-sky-300" },
+  muted: { bar: "bg-slate-400/60", dot: "bg-slate-400/60", text: "text-os-muted" },
+} as const;
+type Tone = keyof typeof TONE;
 
-function buildFlow(s: Stats) {
-  const steps: { name: string; tone: keyof typeof NODE_COLORS }[] = [
-    { name: "ทักจากแอด", tone: "start" },          // 0
-    { name: "ทักเอง (ไม่มีแอด)", tone: "start" },   // 1
-    { name: "ปิดในแชทแรก", tone: "good" },          // 2
-    { name: "ไม่ปิดในแชทแรก", tone: "mid" },        // 3
-    { name: "กลับมาทักอีกหลังปิด", tone: "good" },  // 4
-    { name: "ยังไม่กลับมา", tone: "neutral" },       // 5
-    { name: "กลับมาทักอีก", tone: "mid" },          // 6
-    { name: "เงียบหาย", tone: "bad" },              // 7
-    { name: "ปิดได้ภายหลัง", tone: "good" },         // 8
-    { name: "ยังไม่ปิด", tone: "bad" },             // 9
-  ];
+function outcomes(s: Stats) {
   const firstClosed = s.adFirstClosed + s.noAdFirstClosed;
-  const raw = [
-    [0, 2, s.adFirstClosed],
-    [0, 3, s.fromAd - s.adFirstClosed],
-    [1, 2, s.noAdFirstClosed],
-    [1, 3, s.customers - s.fromAd - s.noAdFirstClosed],
-    [2, 4, s.repeatAfterClose],
-    [2, 5, firstClosed - s.repeatAfterClose],
-    [3, 6, s.returned],
-    [3, 7, s.gone],
-    [6, 8, s.closedLater],
-    [6, 9, s.returned - s.closedLater],
-  ].filter(([, , v]) => v > 0);
-  // Keep only nodes that carry flow, and renumber them.
-  const used = Array.from(new Set(raw.flatMap(([a, b]) => [a, b]))).sort((a, b) => a - b);
-  const idx = new Map(used.map((n, i) => [n, i]));
-  return {
-    nodes: used.map(n => ({ name: steps[n].name, tone: steps[n].tone })),
-    links: raw.map(([a, b, v]) => ({ source: idx.get(a)!, target: idx.get(b)!, value: v })),
-  };
+  const returnedOpen = Math.max(0, s.returned - s.closedLater);
+  return [
+    { key: "first", label: "ปิดได้ตั้งแต่แชทแรก", value: firstClosed, tone: "good" as Tone },
+    { key: "later", label: "กลับมาทักใหม่ แล้วปิดได้", value: s.closedLater, tone: "good2" as Tone },
+    { key: "open", label: "กลับมาทักใหม่ แต่ยังไม่ปิด", value: returnedOpen, tone: "mid" as Tone },
+    { key: "gone", label: "ทักครั้งเดียวแล้วเงียบ", value: s.gone, tone: "bad" as Tone },
+  ];
 }
 
-function FlowNode(props: NodeProps & { total: number }) {
-  const { x, y, width, height, payload, total } = props;
-  const tone = payload.tone ?? "neutral";
-  const value = Number(payload.value);
-  // First column: label to the right of the bar; later columns: to the left.
-  const labelLeft = payload.depth > 0;
+/** One sentence + one bar: what happened to everyone who messaged in. */
+function Outcome({ s }: { s: Stats }) {
+  const rows = outcomes(s);
+  const total = s.customers;
   return (
-    <g>
-      <rect x={x} y={y} width={width} height={Math.max(height, 1)} fill={NODE_COLORS[tone] ?? NODE_COLORS.neutral} rx={2} />
-      <text
-        x={labelLeft ? x - 8 : x + width + 8}
-        y={y + height / 2}
-        textAnchor={labelLeft ? "end" : "start"}
-        dominantBaseline="middle"
-        className="fill-os-text"
-        style={{ fontSize: 13 }}
-      >
-        {payload.name} · {num(value)} ({pct(div(value, total))})
-      </text>
-    </g>
+    <div className="rounded-2xl border border-white/[0.06] bg-os-card p-5 lg:p-6">
+      <p className="text-[15px] leading-relaxed text-os-muted">
+        ช่วงนี้มีลูกค้าทักมาใหม่ <b className="text-os-text">{num(total)} คน</b>{" "}
+        ปิดได้ <b className="text-emerald-300">{num(s.closed)} คน</b>{" "}
+        <span className="text-os-text">(ปิดได้ {pct(div(s.closed, total))} ของคนที่ทักมา)</span>{" "}
+        ได้คิว {num(s.queues)} คิว
+      </p>
+      <div className="mt-4 flex h-5 w-full overflow-hidden rounded-full bg-os-raised">
+        {rows.map(r => r.value > 0 && (
+          <div key={r.key} className={`${TONE[r.tone].bar} h-full`} style={{ width: `${(r.value / Math.max(total, 1)) * 100}%` }}
+            title={`${r.label} · ${num(r.value)} คน (${pct(div(r.value, total))})`} />
+        ))}
+      </div>
+      <div className="mt-4 grid grid-cols-1 gap-x-6 gap-y-2 sm:grid-cols-2 lg:grid-cols-4">
+        {rows.map(r => (
+          <div key={r.key} className="flex items-start gap-2">
+            <span className={`mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full ${TONE[r.tone].dot}`} />
+            <div className="leading-tight">
+              <p className="text-[13px] text-os-muted">{r.label}</p>
+              <p className="text-[18px] font-bold text-os-text">
+                {num(r.value)} <span className="text-[13px] font-medium text-os-muted">คน · {pct(div(r.value, total))}</span>
+              </p>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
   );
 }
 
-function JourneyFlow({ s }: { s: Stats }) {
-  const data = useMemo(() => buildFlow(s), [s]);
-  if (data.links.length === 0) return <p className="text-sm text-os-muted">ยังไม่มีข้อมูลในช่วงนี้</p>;
+/** Three things worth knowing, each written as a sentence with its own base. */
+function Insights({ s }: { s: Stats }) {
+  const firstClosed = s.adFirstClosed + s.noAdFirstClosed;
+  const notFirst = s.customers - firstClosed;
+  const firstRate = div(firstClosed, s.customers);
+  const backRate = div(s.closedLater, s.returned);
+  const items: { title: string; body: React.ReactNode; tone: Tone }[] = [];
+  if (s.closed > 0) items.push({
+    tone: "good",
+    title: `แชทแรกสำคัญที่สุด`,
+    body: <>คนที่ปิดได้ {num(s.closed)} คน ปิดตั้งแต่แชทแรก {num(firstClosed)} คน ({pct(div(firstClosed, s.closed))})
+      ถ้าแชทแรกไม่ปิด ส่วนใหญ่จะไม่กลับมาอีก ({num(s.gone)} จาก {num(notFirst)} คนเงียบไปเลย)</>,
+  });
+  if (s.returned > 0) items.push({
+    tone: "mid",
+    title: Number.isFinite(backRate) && backRate > firstRate ? "คนที่กลับมาทักใหม่ ปิดง่ายกว่า" : "คนที่กลับมาทักใหม่",
+    body: <>กลับมาทักใหม่ {num(s.returned)} คน ปิดได้ {num(s.closedLater)} คน ({pct(backRate)} ของคนที่กลับมา)
+      เทียบกับแชทแรกที่ปิดได้ {pct(firstRate)}</>,
+  });
+  if (s.gone > 0) items.push({
+    tone: "bad",
+    title: s.goneWithPhone > 0 ? `${num(s.goneWithPhone)} คนเงียบไป แต่ให้เบอร์ไว้แล้ว` : "คนที่เงียบไป",
+    body: s.goneWithPhone > 0
+      ? <>ในคนที่ทักครั้งเดียวแล้วเงียบ {num(s.gone)} คน มี {num(s.goneWithPhone)} คนให้เบอร์ไว้ ยังโทรตามได้</>
+      : <>ทักครั้งเดียวแล้วเงียบ {num(s.gone)} คน ไม่มีใครให้เบอร์ไว้</>,
+  });
+  if (s.medianHoursToClose != null) items.push({
+    tone: "base",
+    title: `ครึ่งหนึ่งปิดได้ภายใน ${hours(s.medianHoursToClose)}`,
+    body: <>นับจากข้อความแรกของลูกค้าถึงตอนปิด (ดูรายละเอียดในกราฟ &quot;ใช้เวลานานแค่ไหนกว่าจะปิด&quot; ด้านล่าง)</>,
+  });
   return (
-    <div className="-mx-2 overflow-x-auto px-2">
-    <div className="h-[380px] min-w-[640px]">
-      <ResponsiveContainer width="100%" height="100%">
-        <Sankey
-          data={data}
-          nodeWidth={10}
-          nodePadding={28}
-          sort={false}
-          margin={{ top: 10, right: 10, bottom: 10, left: 10 }}
-          link={{ stroke: "#64748b", strokeOpacity: 0.25 }}
-          node={(p: NodeProps) => <FlowNode {...p} total={s.customers} />}
-        >
-          <Tooltip formatter={(v: unknown) => num(Number(v))} />
-        </Sankey>
-      </ResponsiveContainer>
+    <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
+      {items.map(it => (
+        <div key={it.title} className="rounded-2xl border border-white/[0.06] bg-os-card px-4 py-3.5">
+          <p className={`text-[15px] font-bold ${TONE[it.tone].text}`}>{it.title}</p>
+          <p className="mt-1 text-[13px] leading-relaxed text-os-muted">{it.body}</p>
+        </div>
+      ))}
     </div>
+  );
+}
+
+/** The journey as an indented list: each step, how many people, % of everyone. */
+function JourneySteps({ s }: { s: Stats }) {
+  const firstClosed = s.adFirstClosed + s.noAdFirstClosed;
+  const notFirst = s.customers - firstClosed;
+  const organic = s.customers - s.fromAd;
+  const total = s.customers;
+  const rows: { level: number; label: string; value: number; tone: Tone; note?: string }[] = [
+    { level: 0, label: "ทักเข้ามาครั้งแรก", value: total, tone: "base",
+      note: `จากแอด ${num(s.fromAd)} · ทักเอง ${num(organic)}` },
+    { level: 1, label: "แชทแรกปิดได้", value: firstClosed, tone: "good",
+      note: `คนมาจากแอดปิด ${pct(div(s.adFirstClosed, s.fromAd))} · ทักเองปิด ${pct(div(s.noAdFirstClosed, organic))}` },
+    { level: 2, label: "ภายหลังกลับมาทักอีก", value: s.repeatAfterClose, tone: "muted", note: "ลูกค้าที่ปิดแล้วกลับมาคุยต่อ" },
+    { level: 1, label: "แชทแรกยังไม่ปิด", value: notFirst, tone: "mid" },
+    { level: 2, label: "เงียบไปเลย", value: s.gone, tone: "bad",
+      note: s.goneWithPhone > 0 ? `${num(s.goneWithPhone)} คนให้เบอร์ไว้` : undefined },
+    { level: 2, label: "กลับมาทักใหม่", value: s.returned, tone: "mid" },
+    { level: 3, label: "ปิดได้", value: s.closedLater, tone: "good", note: `${pct(div(s.closedLater, s.returned))} ของคนที่กลับมา` },
+    { level: 3, label: "ยังไม่ปิด", value: Math.max(0, s.returned - s.closedLater), tone: "bad" },
+  ];
+  return (
+    <div>
+      <div className="hidden grid-cols-[minmax(220px,1.1fr)_2fr_130px] gap-3 border-b border-white/[0.06] pb-2 text-[12px] text-os-faint sm:grid">
+        <span>ขั้นตอน</span><span /><span className="text-right">คน · % ของคนที่ทักมา</span>
+      </div>
+      <p className="border-b border-white/[0.06] pb-2 text-[12px] text-os-faint sm:hidden">% = เทียบกับคนที่ทักมาทั้งหมด</p>
+      {rows.map((r, i) => (
+        <div key={i} style={{ paddingLeft: r.level * 16 }}
+          className="grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-1.5 border-b border-white/[0.03] py-2.5 sm:!pl-0 sm:grid-cols-[minmax(220px,1.1fr)_2fr_130px]">
+          <div style={{ ["--indent" as string]: `${r.level * 20}px` }} className="flex items-start gap-2 sm:pl-[var(--indent)]">
+            {r.level > 0 && <span className="mt-0.5 text-os-faint">└</span>}
+            <div className="min-w-0 leading-tight">
+              <p className={`text-sm ${r.level === 0 ? "font-bold" : "font-medium"} text-os-text`}>{r.label}</p>
+              {r.note && <p className="mt-0.5 text-[12px] text-os-muted">{r.note}</p>}
+            </div>
+          </div>
+          <div className="order-last col-span-2 h-2.5 overflow-hidden rounded-full bg-os-raised sm:order-none sm:col-span-1">
+            <div className={`h-full rounded-full ${TONE[r.tone].bar}`} style={{ width: `${(r.value / Math.max(total, 1)) * 100}%`, minWidth: r.value > 0 ? 3 : 0 }} />
+          </div>
+          <p className="whitespace-nowrap text-right text-sm text-os-text">
+            {num(r.value)} <span className="text-os-muted">· {pct(div(r.value, total))}</span>
+          </p>
+        </div>
+      ))}
     </div>
   );
 }
@@ -159,12 +216,12 @@ function Bars({ rows }: { rows: { label: string; value: number; sub?: string }[]
 
 type SortKey = "name" | "customers" | "closeRate" | "returnRate" | "laterShare" | "goneRate" | "median";
 const PAGE_COLS: { key: SortKey; label: string; get: (r: PageRow) => number; fmt: (n: number) => string; hint: string }[] = [
-  { key: "customers", label: "ลูกค้า", get: r => r.customers, fmt: num, hint: "ห้องแชทที่ทักครั้งแรกในช่วงนี้" },
-  { key: "closeRate", label: "%ปิด", get: r => div(r.closed, r.customers), fmt: pct, hint: "ปิดได้ไม่ว่าจะแชทไหน" },
-  { key: "goneRate", label: "%เงียบหาย", get: r => div(r.gone, r.customers), fmt: pct, hint: "ทักครั้งเดียว ไม่ปิด ไม่กลับมา" },
-  { key: "returnRate", label: "%กลับมาทักอีก", get: r => div(r.returned, r.customers - r.adFirstClosed - r.noAdFirstClosed), fmt: pct, hint: "ของคนที่ไม่ปิดในแชทแรก" },
-  { key: "laterShare", label: "ปิดภายหลัง / ปิดทั้งหมด", get: r => div(r.closedLater, r.closed), fmt: pct, hint: "สัดส่วนการปิดที่มาจากการกลับมาทักอีก" },
-  { key: "median", label: "เวลากลางถึงปิด", get: r => r.medianHoursToClose ?? NaN, fmt: n => hours(Number.isFinite(n) ? n : null), hint: "จากข้อความแรกถึงปิด" },
+  { key: "customers", label: "ลูกค้าทักใหม่", get: r => r.customers, fmt: num, hint: "คนที่ทักครั้งแรกในช่วงนี้" },
+  { key: "closeRate", label: "ปิดได้", get: r => div(r.closed, r.customers), fmt: pct, hint: "% ของคนที่ทักมา ปิดได้ไม่ว่าจะแชทไหน" },
+  { key: "goneRate", label: "ทักครั้งเดียวแล้วเงียบ", get: r => div(r.gone, r.customers), fmt: pct, hint: "% ของคนที่ทักมา" },
+  { key: "returnRate", label: "กลับมาทักใหม่", get: r => div(r.returned, r.customers - r.adFirstClosed - r.noAdFirstClosed), fmt: pct, hint: "% ของคนที่แชทแรกยังไม่ปิด" },
+  { key: "laterShare", label: "ปิดได้ตอนกลับมา", get: r => div(r.closedLater, r.closed), fmt: pct, hint: "% ของคนที่ปิดได้ทั้งหมด" },
+  { key: "median", label: "ครึ่งหนึ่งปิดภายใน", get: r => r.medianHoursToClose ?? NaN, fmt: n => hours(Number.isFinite(n) ? n : null), hint: "นับจากข้อความแรกถึงตอนปิด" },
 ];
 
 function PageTable({ rows }: { rows: PageRow[] }) {
@@ -269,15 +326,7 @@ function JourneyContent() {
   const s = data?.overall;
   const lastRun = data?.sync.lastRunAt ? new Date(data.sync.lastRunAt) : null;
   const stale = !!data?.sync.stale;
-  const firstClosed = s ? s.adFirstClosed + s.noAdFirstClosed : 0;
 
-  const kpis = s ? [
-    { label: "ลูกค้าใหม่ (ห้องแชท)", value: num(s.customers), sub: `${pct(div(s.fromAd, s.customers))} มาจากแอด` },
-    { label: "ปิดได้", value: pct(div(s.closed, s.customers)), sub: `${num(s.closed)} คน · ${num(s.queues)} คิว` },
-    { label: "ปิดในแชทแรก", value: pct(div(firstClosed, s.closed)), sub: "ของคนที่ปิดได้ทั้งหมด" },
-    { label: "เงียบหายหลังแชทแรก", value: pct(div(s.gone, s.customers)), sub: `${num(s.goneWithPhone)} คนให้เบอร์ไว้แล้ว` },
-    { label: "เวลากลางถึงปิด", value: hours(s.medianHoursToClose), sub: "จากข้อความแรก" },
-  ] : [];
 
   return (
     <div className="mx-auto max-w-[1400px] space-y-6">
@@ -346,18 +395,11 @@ function JourneyContent() {
             </div>
           )}
 
-          <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
-            {kpis.map(k => (
-              <div key={k.label} className="rounded-2xl border border-white/[0.06] bg-os-card px-4 py-3">
-                <p className="text-[13px] text-os-muted font-medium">{k.label}</p>
-                <p className="mt-1 text-[26px] font-bold leading-tight text-os-text">{k.value}</p>
-                <p className="text-[13px] text-os-muted">{k.sub}</p>
-              </div>
-            ))}
-          </div>
+          <Outcome s={s} />
+          <Insights s={s} />
 
-          <Card title="ลูกค้าเดินทางยังไง" note="กลับมาทักอีก = ทักใหม่หลังเงียบไปเกิน 7 วัน หรือกดแอดอีกครั้งหลังผ่านไปเกิน 1 วัน">
-            <JourneyFlow s={s} />
+          <Card title="ลูกค้าเดินไปทางไหนบ้าง" note="กลับมาทักใหม่ = เงียบไปเกิน 7 วันแล้วทักมาอีก หรือกดแอดอีกครั้งหลังผ่านไปเกิน 1 วัน">
+            <JourneySteps s={s} />
           </Card>
 
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
@@ -372,7 +414,7 @@ function JourneyContent() {
                 { label: "เกิน 7 วัน", value: s.tMore },
               ].map(r => ({ ...r, sub: pct(div(r.value, s.closed)) }))} />
             </Card>
-            <Card title="ทักกี่รอบ แล้วปิดได้เท่าไหร่" note="รอบ = จำนวนครั้งที่ลูกค้ากลับมาทัก">
+            <Card title="ทักกี่รอบ แล้วปิดได้เท่าไหร่" note="นับแชทแรกด้วย เช่น ทัก 2 รอบ = แชทแรก + กลับมาทักใหม่ 1 ครั้ง">
               <Bars rows={[
                 { label: "ทัก 1 รอบ", value: s.touches1, sub: `ปิด ${pct(div(s.closed1, s.touches1))}` },
                 { label: "ทัก 2 รอบ", value: s.touches2, sub: `ปิด ${pct(div(s.closed2, s.touches2))}` },
@@ -401,7 +443,10 @@ function JourneyContent() {
           <div className="bg-os-card border border-white/[0.06] rounded-2xl overflow-hidden">
             <div className="p-5 pb-3">
               <h3 className="text-base font-bold text-os-text">แยกตามเพจ</h3>
-              <p className="text-[13px] text-os-muted mt-1">กดหัวคอลัมน์เพื่อเรียง · ชี้ที่หัวคอลัมน์เพื่อดูความหมาย</p>
+              <p className="text-[13px] text-os-muted mt-1">กดหัวคอลัมน์เพื่อเรียง</p>
+              <p className="text-[12px] text-os-faint mt-1">
+                ปิดได้ และ ทักครั้งเดียวแล้วเงียบ = % ของคนที่ทักมา · กลับมาทักใหม่ = % ของคนที่แชทแรกยังไม่ปิด · ปิดได้ตอนกลับมา = % ของคนที่ปิดได้ทั้งหมด
+              </p>
             </div>
             <PageTable rows={data.byPage} />
           </div>

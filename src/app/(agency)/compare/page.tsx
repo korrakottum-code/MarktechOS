@@ -1,5 +1,6 @@
 "use client";
 
+import { thRange } from "@/lib/thai-date";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { AlertTriangle, ArrowRightLeft, CheckCircle2, Info, Loader2, MessageCircle } from "lucide-react";
@@ -38,14 +39,15 @@ const pct = (n: number) => (Number.isFinite(n) ? `${(n * 100).toFixed(n < 0.1 ? 
 const div = (a: number, b: number) => (b > 0 ? a / b : NaN);
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
-type Better = "up" | "down";
-interface Col { label: string; get: (m: Metrics, days: number) => number; fmt: (n: number) => string; better: Better; chat?: boolean }
+// "none": going up or down is neither good nor bad (spending less is not a problem).
+type Better = "up" | "down" | "none";
+interface Col { label: string; get: (m: Metrics, days: number) => number; fmt: (n: number) => string; better: Better; chat?: boolean; pts?: boolean }
 const COLS: Col[] = [
-  { label: "งบ", get: m => m.spend, fmt: thb, better: "up" },
+  { label: "งบ", get: m => m.spend, fmt: thb, better: "none" },
   { label: "แชท", get: m => m.inbox, fmt: n => num(n), better: "up" },
   { label: "฿/แชท", get: m => div(m.spend, m.inbox), fmt: thb, better: "down" },
   { label: "฿/ลีด", get: m => div(m.spend, m.leads), fmt: thb, better: "down" },
-  { label: "%ปิด", get: m => div(m.closes, m.chats), fmt: pct, better: "up", chat: true },
+  { label: "%ปิด", get: m => div(m.closes, m.chats), fmt: pct, better: "up", chat: true, pts: true },
   { label: "฿/ปิด", get: m => div(m.chatSpend, m.closes), fmt: thb, better: "down", chat: true },
 ];
 
@@ -56,19 +58,18 @@ const KPI_GROUPS = [
   { key: "close", title: "คิว / ปิด (Pancake)", box: "border-os-lime/25 bg-os-lime/5", text: "text-emerald-300", dot: "bg-emerald-400" },
 ];
 
-function Delta({ cur, prev, better }: { cur: number; prev: number; better: Better }) {
+// A rate like %ปิด changes by points (19% → 18.7% = ลดลง 0.3 จุด), not by a
+// percent of itself, which made a tiny move look large.
+function Delta({ cur, prev, better, pts }: { cur: number; prev: number; better: Better; pts?: boolean }) {
   if (!Number.isFinite(cur) || !Number.isFinite(prev) || prev === 0) return null;
-  const change = (cur - prev) / Math.abs(prev);
-  if (Math.abs(change) < 0.03) {
-    const p = Math.round(change * 1000) / 10;
-    return <span className="text-os-muted">{p > 0 ? "+" : ""}{p}%</span>;
-  }
+  const change = pts ? (cur - prev) * 100 : (cur - prev) / Math.abs(prev);
+  const text = pts
+    ? `${change >= 0 ? "เพิ่ม" : "ลด"} ${Math.abs(change).toFixed(1)} จุด`
+    : `${change > 0 ? "+" : ""}${Math.abs(change) < 0.03 ? Math.round(change * 1000) / 10 : Math.round(change * 100)}%`;
+  const small = pts ? Math.abs(change) < 1 : Math.abs(change) < 0.03;
+  if (small || better === "none") return <span className="text-os-muted">{text}</span>;
   const good = better === "up" ? change > 0 : change < 0;
-  return (
-    <span className={good ? "text-os-lime" : "text-os-text"}>
-      {good ? "✅" : "🔻"} {change > 0 ? "+" : ""}{Math.round(change * 100)}%
-    </span>
-  );
+  return <span className={good ? "text-os-lime" : "text-rose-300"}>{good ? "▲ ดีขึ้น" : "▼ แย่ลง"} {text}</span>;
 }
 
 function Cell({ col, row, days }: { col: Col; row: Row; days: { cur: number; prev: number } }) {
@@ -78,7 +79,7 @@ function Cell({ col, row, days }: { col: Col; row: Row; days: { cur: number; pre
     <td className="px-3 py-2.5 text-right align-top whitespace-nowrap">
       <div className="text-sm font-semibold text-os-text">{col.fmt(c)}</div>
       <div className="text-[13px] text-os-muted">
-        {col.fmt(p)} <Delta cur={c} prev={p} better={col.better} />
+        {col.fmt(p)} <Delta cur={c} prev={p} better={col.better} pts={col.pts} />
       </div>
     </td>
   );
@@ -158,7 +159,7 @@ function DecompCard({ title, unit, d, prevLabel }: { title: string; unit: string
       <div className="space-y-2 text-sm">
         <div className="flex justify-between"><span className="text-os-muted">{prevLabel}</span><span>{num(d.prevActual)} {unit}</span></div>
         <div className="flex justify-between"><span className="text-os-muted">ช่วงนี้ ถ้าประสิทธิภาพเท่าเดือนก่อน</span><span>{num(d.atPrevRate)} {unit}</span></div>
-        <div className="flex justify-between"><span className="text-os-muted">ผลจาก mix (งบย้ายไปแอด/บริการอื่น)</span><span className={d.mixEffect >= 0 ? "text-os-lime" : "text-os-text"}>{sign(d.mixEffect)}</span></div>
+        <div className="flex justify-between"><span className="text-os-muted">ผลจากการย้ายงบไปแอดหรือบริการอื่น</span><span className={d.mixEffect >= 0 ? "text-os-lime" : "text-os-text"}>{sign(d.mixEffect)}</span></div>
         <div className="flex justify-between"><span className="text-os-muted">ผลจาก{secondLabel}</span><span className={second >= 0 ? "text-os-lime" : "text-os-text"}>{sign(second)}</span></div>
         <div className="flex justify-between border-t border-border pt-2 font-semibold"><span>ได้จริงช่วงนี้</span><span>{num(d.actual)} {unit}</span></div>
       </div>
@@ -307,7 +308,7 @@ function CompareContent() {
   const tokenError = coverage.find(c => c.error)?.error;
 
   const kpis = ov && co ? [
-    { g: "spend", label: "งบรวม", c: ov.cur.spend, p: ov.prev.spend, f: thb, b: "up" as Better },
+    { g: "spend", label: "งบรวม", c: ov.cur.spend, p: ov.prev.spend, f: thb, b: "none" as Better },
     { g: "chat", label: "แชท", c: ov.cur.inbox, p: ov.prev.inbox, f: (n: number) => num(n), b: "up" as Better },
     { g: "chat", label: "฿/แชท", c: div(ov.cur.spend, ov.cur.inbox), p: div(ov.prev.spend, ov.prev.inbox), f: thb, b: "down" as Better },
     { g: "lead", label: "ลีด", c: ov.cur.leads, p: ov.prev.leads, f: (n: number) => num(n), b: "up" as Better },
@@ -325,7 +326,7 @@ function CompareContent() {
         <div>
           <h1 className="text-2xl font-bold text-os-text flex items-center gap-2"><ArrowRightLeft size={20} className="text-os-lime" /> เทียบเดือน</h1>
           <p className="text-sm text-os-muted mt-1">
-            {data ? <>ช่วงนี้ {data.ranges.cur.since} → {data.ranges.cur.until} เทียบ {data.ranges.prev.since} → {data.ranges.prev.until} (วันที่เดียวกันของเดือนก่อน)</> : "เลือกช่วงวันที่"}
+            {data ? <>ช่วงนี้ {thRange(data.ranges.cur.since, data.ranges.cur.until)} เทียบ {thRange(data.ranges.prev.since, data.ranges.prev.until)} (วันที่เดียวกันของเดือนก่อน)</> : "เลือกช่วงวันที่"}
             {pages && " · เฉพาะเพจที่เลือกในแถบซ้าย"}
           </p>
         </div>
@@ -369,7 +370,7 @@ function CompareContent() {
                       <div key={k.label} className="rounded-xl bg-os-card px-3 py-2.5">
                         <p className="text-[13px] text-os-muted font-medium">{k.label}</p>
                         <p className={`text-xl font-bold leading-tight ${g.text}`}>{k.f(k.c)}</p>
-                        <p className="text-[13px] text-os-muted whitespace-nowrap">เดิม {k.f(k.p)} <Delta cur={k.c} prev={k.p} better={k.b} /></p>
+                        <p className="text-[13px] text-os-muted whitespace-nowrap">เดิม {k.f(k.p)} <Delta cur={k.c} prev={k.p} better={k.b} pts={k.label === "%ปิด"} /></p>
                       </div>
                     ))}
                   </div>
