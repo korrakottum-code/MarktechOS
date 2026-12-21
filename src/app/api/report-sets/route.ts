@@ -3,6 +3,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/server/prisma";
 import { requireAdmin } from "@/lib/server/require-admin";
 import { requireTeamMember } from "@/lib/server/require-team";
+import { loadLeads } from "@/lib/server/leads";
 
 function toISO(d: Date) {
   return d.toISOString().slice(0, 10);
@@ -21,34 +22,39 @@ export async function GET() {
   const since = toISO(new Date(Date.now() - 6 * 86400000));
   const allPageIds = [...new Set(sets.flatMap(s => s.pageIds))];
 
-  const [nameRows, metricRows] = await Promise.all([
+  const [nameRows, metricRows, lead] = await Promise.all([
     prisma.pageNameCache.findMany({ where: { pageId: { in: allPageIds } } }),
     prisma.adsMetricDaily.findMany({
       where: { pageId: { in: allPageIds }, date: { gte: since, lte: until } },
-      select: { pageId: true, spend: true, inbox: true, leads: true, impressions: true },
+      select: { pageId: true, spend: true, inbox: true, impressions: true },
     }),
+    loadLeads(allPageIds, since, until),
   ]);
+  // Leads come from Pancake only (lib/lead-source); Meta's lead number is not used.
+  const leadsOf = new Map<string, number>();
+  for (const l of lead.rows) leadsOf.set(l.pageId, (leadsOf.get(l.pageId) ?? 0) + l.leads);
   const nameMap = new Map(nameRows.map(r => [r.pageId, r.pageName]));
 
   const sets_ = sets.map(set => {
     const idSet = new Set(set.pageIds);
-    const overview = metricRows
-      .filter(r => idSet.has(r.pageId))
-      .reduce(
+    const rows = metricRows.filter(r => idSet.has(r.pageId));
+    const overview = rows.reduce(
         (acc, r) => ({
           spend: acc.spend + r.spend,
           inbox: acc.inbox + r.inbox,
-          leads: acc.leads + r.leads,
           impressions: acc.impressions + r.impressions,
         }),
-        { spend: 0, inbox: 0, leads: 0, impressions: 0 },
+        { spend: 0, inbox: 0, impressions: 0 },
       );
+    const activePages = [...new Set(rows.filter(r => r.spend > 0 || r.inbox > 0).map(r => r.pageId))];
+    const pancakePages = activePages.filter(id => lead.isPancake(id));
+    const leads = pancakePages.reduce((s, id) => s + (leadsOf.get(id) ?? 0), 0);
     return {
       id: set.id,
       name: set.name,
       pageIds: set.pageIds,
       pageNames: set.pageIds.map(id => nameMap.get(id) || id),
-      overview: { ...overview, since, until },
+      overview: { ...overview, leads, pancakePages: pancakePages.length, metaPages: activePages.length - pancakePages.length, since, until },
     };
   });
 

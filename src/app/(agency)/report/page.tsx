@@ -17,6 +17,9 @@ import { useExcludedPages } from "@/lib/use-excluded-pages";
 import ReportSetGallery from "./ReportSetGallery";
 import PagePicker from "@/components/agency/PagePicker";
 import { thRange } from "@/lib/thai-date";
+import type { LeadSourceInfo } from "@/lib/lead-source";
+import { rowLeadKind, sumLeadFields } from "@/lib/lead-source";
+import { LeadCell, CplCell, LeadRateCell, LeadSourceNote, MixedRowFootnote, PancakeChip } from "@/components/agency/LeadLabels";
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 function toISO(d: Date) { 
@@ -42,10 +45,10 @@ const STALE_THRESHOLD_MS = 60 * 60 * 1000;  // 1 hour
 interface GlobalAdItem {
   adName: string; thumbnailUrl: string; mediaType: string;
   spend: number; impressions: number; clicks: number; inbox: number;
-  leads: number; cpi: number; cpl: number; ctr: number;
+  leads: number; leadSpend: number; leadInbox: number; cpi: number; cpl: number; ctr: number;
   adCount: number; pageCount: number; convRate: number;
   adNames?: string[]; pageNames?: string[];
-  pageBreakdown?: { pageId: string; pageName: string; spend: number; inbox: number; leads: number; cpi: number; thumbnailUrl?: string; }[];
+  pageBreakdown?: { pageId: string; pageName: string; spend: number; inbox: number; leads: number; leadSpend: number; leadInbox: number; cpi: number; thumbnailUrl?: string; }[];
 }
 
 interface AdsDataPayload {
@@ -53,6 +56,7 @@ interface AdsDataPayload {
   meta: AdsDataMeta;
   globalAdContent: GlobalAdItem[];
   globalAdByContent: GlobalAdItem[];
+  leadSources: Record<string, LeadSourceInfo>;
 }
 
 // Module-level cache keyed by `since|until` so switching back to a previously
@@ -67,6 +71,7 @@ function useAdsData(since: string, until: string, pages: string) {
   const [meta, setMeta] = useState<AdsDataMeta | null>(null);
   const [globalAdContent, setGlobalAdContent] = useState<GlobalAdItem[]>([]);
   const [globalAdByContent, setGlobalAdByContent] = useState<GlobalAdItem[]>([]);
+  const [leadSources, setLeadSources] = useState<Record<string, LeadSourceInfo>>({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const activeRequest = useRef<AbortController | null>(null);
@@ -76,6 +81,7 @@ function useAdsData(since: string, until: string, pages: string) {
     setMetrics(p.metrics);
     setGlobalAdContent(p.globalAdContent);
     setGlobalAdByContent(p.globalAdByContent);
+    setLeadSources(p.leadSources);
     setMeta(p.meta);
     setError(null);
   }, []);
@@ -111,6 +117,7 @@ function useAdsData(since: string, until: string, pages: string) {
         metrics: json.adsMetrics ?? [],
         globalAdContent: json.globalAdContent ?? [],
         globalAdByContent: json.globalAdByContent ?? [],
+        leadSources: json.leadSources ?? {},
         meta: {
           dailyRowCount: json.dailyRowCount ?? 0,
           dataAvailable: json.dataAvailable ?? { from: '', to: '' },
@@ -146,7 +153,7 @@ function useAdsData(since: string, until: string, pages: string) {
     return Date.now() - new Date(meta.lastSyncedAt).getTime() > STALE_THRESHOLD_MS;
   }, [meta?.lastSyncedAt]);
 
-  return { metrics, meta, globalAdContent, globalAdByContent, loading, error, reload, isStale };
+  return { metrics, meta, globalAdContent, globalAdByContent, leadSources, loading, error, reload, isStale };
 }
 
 // ─── Format helpers ────────────────────────────────────────────────────────────
@@ -167,6 +174,8 @@ interface PageRow {
   inbox:          number;
   cpi:            number;
   leads:          number;
+  leadSpend:      number;
+  leadInbox:      number;
   cpl:            number;
   leadInboxRatio: number;
   activeCnt:      number;
@@ -177,7 +186,7 @@ interface PageRow {
 function groupByPage(metrics: AdsMetric[]): PageRow[] {
   const map = new Map<string, {
     pageId: string; pageName: string; adAccountId: string;
-    spend: number; inbox: number; leads: number;
+    spend: number; inbox: number; leads: number; leadSpend: number; leadInbox: number;
     active: number; paused: number; count: number;
     impressions: number; clicks: number;
   }>();
@@ -186,7 +195,7 @@ function groupByPage(metrics: AdsMetric[]): PageRow[] {
     // Names are labels, not identifiers: two different Facebook pages can
     // legitimately share a name, so pageId is the aggregation key.
     const key = m.pageId || m.pageName || m.clinic;
-    const e = map.get(key) ?? { pageId: "", pageName: "", adAccountId: "", spend: 0, inbox: 0, leads: 0, active: 0, paused: 0, count: 0, impressions: 0, clicks: 0 };
+    const e = map.get(key) ?? { pageId: "", pageName: "", adAccountId: "", spend: 0, inbox: 0, leads: 0, leadSpend: 0, leadInbox: 0, active: 0, paused: 0, count: 0, impressions: 0, clicks: 0 };
     map.set(key, {
       pageId:      m.pageId      || e.pageId,
       pageName:    m.pageName    || e.pageName || m.clinic,
@@ -194,6 +203,8 @@ function groupByPage(metrics: AdsMetric[]): PageRow[] {
       spend:  e.spend  + m.spend,
       inbox:  e.inbox  + m.inbox,
       leads:  e.leads  + m.leads,
+      leadSpend: e.leadSpend + (m.leadSpend ?? 0),
+      leadInbox: e.leadInbox + (m.leadInbox ?? 0),
       active: e.active + (m.status === "active" ? 1 : 0),
       paused: e.paused + (m.status === "paused" ? 1 : 0),
       count:  e.count  + 1,
@@ -210,8 +221,10 @@ function groupByPage(metrics: AdsMetric[]): PageRow[] {
     inbox:          d.inbox,
     cpi:            d.inbox > 0 ? d.spend / d.inbox : 0,
     leads:          d.leads,
-    cpl:            d.leads > 0 ? d.spend / d.leads : 0,
-    leadInboxRatio: d.inbox > 0 ? (d.leads / d.inbox) * 100 : 0,
+    leadSpend:      d.leadSpend,
+    leadInbox:      d.leadInbox,
+    cpl:            d.leads > 0 ? d.leadSpend / d.leads : 0,
+    leadInboxRatio: d.leadInbox > 0 ? (d.leads / d.leadInbox) * 100 : 0,
     activeCnt:      d.active,
     pausedCnt:      d.paused,
     totalCampaigns: d.count,
@@ -327,7 +340,7 @@ function FacebookAdsDashboard() {
   }, [commitDateRangeNow]);
   useEffect(() => () => { if (dateCommitRef.current) clearTimeout(dateCommitRef.current); }, []);
 
-  const { metrics: _rawAll, meta, globalAdContent: _globalAdContentAll, globalAdByContent: _globalAdByContentAll, loading, error, reload, isStale } = useAdsData(since, until, urlPages);
+  const { metrics: _rawAll, meta, globalAdContent: _globalAdContentAll, globalAdByContent: _globalAdByContentAll, leadSources, loading, error, reload, isStale } = useAdsData(since, until, urlPages);
 
   // ── Auth: check if current user is a client (hide sync, admin features) ────
   const { user: authUser } = useAuthSession();
@@ -389,6 +402,8 @@ function FacebookAdsDashboard() {
         spend: totalSpend,
         inbox: totalInbox,
         leads: filteredPB.reduce((s, p) => s + p.leads, 0),
+        leadSpend: filteredPB.reduce((s, p) => s + (p.leadSpend ?? 0), 0),
+        leadInbox: filteredPB.reduce((s, p) => s + (p.leadInbox ?? 0), 0),
         impressions: filteredPB.reduce((s: number, p: any) => s + (p.impressions || 0), 0),
         clicks: filteredPB.reduce((s: number, p: any) => s + (p.clicks || 0), 0),
         cpi: totalInbox > 0 ? totalSpend / totalInbox : 0,
@@ -419,6 +434,8 @@ function FacebookAdsDashboard() {
         spend: filteredPB.reduce((s: number, p: any) => s + p.spend, 0),
         inbox: filteredPB.reduce((s: number, p: any) => s + p.inbox, 0),
         leads: filteredPB.reduce((s: number, p: any) => s + p.leads, 0),
+                leadSpend: filteredPB.reduce((s: number, p: any) => s + (p.leadSpend ?? 0), 0),
+                leadInbox: filteredPB.reduce((s: number, p: any) => s + (p.leadInbox ?? 0), 0),
         impressions: filteredPB.reduce((s: number, p: any) => s + p.impressions, 0),
         clicks: filteredPB.reduce((s: number, p: any) => s + p.clicks, 0),
         cpi: filteredPB.reduce((s: number, p: any) => s + p.inbox, 0) > 0 ? filteredPB.reduce((s: number, p: any) => s + p.spend, 0) / filteredPB.reduce((s: number, p: any) => s + p.inbox, 0) : 0,
@@ -441,6 +458,8 @@ function FacebookAdsDashboard() {
         spend: filteredPB.reduce((s: number, p: any) => s + p.spend, 0),
         inbox: filteredPB.reduce((s: number, p: any) => s + p.inbox, 0),
         leads: filteredPB.reduce((s: number, p: any) => s + p.leads, 0),
+                leadSpend: filteredPB.reduce((s: number, p: any) => s + (p.leadSpend ?? 0), 0),
+                leadInbox: filteredPB.reduce((s: number, p: any) => s + (p.leadInbox ?? 0), 0),
         impressions: filteredPB.reduce((s: number, p: any) => s + (p.impressions || 0), 0),
         clicks: filteredPB.reduce((s: number, p: any) => s + (p.clicks || 0), 0),
         cpi: filteredPB.reduce((s: number, p: any) => s + p.inbox, 0) > 0 ? filteredPB.reduce((s: number, p: any) => s + p.spend, 0) / filteredPB.reduce((s: number, p: any) => s + p.inbox, 0) : 0,
@@ -494,6 +513,8 @@ function FacebookAdsDashboard() {
                 spend: pbFiltered.reduce((s: number, p: any) => s + p.spend, 0),
                 inbox: pbFiltered.reduce((s: number, p: any) => s + p.inbox, 0),
                 leads: pbFiltered.reduce((s: number, p: any) => s + p.leads, 0),
+                leadSpend: pbFiltered.reduce((s: number, p: any) => s + (p.leadSpend ?? 0), 0),
+                leadInbox: pbFiltered.reduce((s: number, p: any) => s + (p.leadInbox ?? 0), 0),
                 impressions: pbFiltered.reduce((s: number, p: any) => s + (p.impressions || 0), 0),
                 clicks: pbFiltered.reduce((s: number, p: any) => s + (p.clicks || 0), 0),
                 cpi: pbFiltered.reduce((s: number, p: any) => s + p.inbox, 0) > 0 ? pbFiltered.reduce((s: number, p: any) => s + p.spend, 0) / pbFiltered.reduce((s: number, p: any) => s + p.inbox, 0) : 0,
@@ -519,6 +540,8 @@ function FacebookAdsDashboard() {
                 spend: pbFiltered.reduce((s: number, p: any) => s + p.spend, 0),
                 inbox: pbFiltered.reduce((s: number, p: any) => s + p.inbox, 0),
                 leads: pbFiltered.reduce((s: number, p: any) => s + p.leads, 0),
+                leadSpend: pbFiltered.reduce((s: number, p: any) => s + (p.leadSpend ?? 0), 0),
+                leadInbox: pbFiltered.reduce((s: number, p: any) => s + (p.leadInbox ?? 0), 0),
                 impressions: pbFiltered.reduce((s: number, p: any) => s + (p.impressions || 0), 0),
                 clicks: pbFiltered.reduce((s: number, p: any) => s + (p.clicks || 0), 0),
                 cpi: pbFiltered.reduce((s: number, p: any) => s + p.inbox, 0) > 0 ? pbFiltered.reduce((s: number, p: any) => s + p.spend, 0) / pbFiltered.reduce((s: number, p: any) => s + p.inbox, 0) : 0,
@@ -563,9 +586,11 @@ function FacebookAdsDashboard() {
           spend: pb.spend,
           inbox: pb.inbox,
           leads: pb.leads,
+          leadSpend: pb.leadSpend ?? 0,
+          leadInbox: pb.leadInbox ?? 0,
           cpi: pb.inbox > 0 ? pb.spend / pb.inbox : 0,
-          cpl: pb.leads > 0 ? pb.spend / pb.leads : 0,
-          leadInboxRatio: pb.inbox > 0 ? (pb.leads / pb.inbox) * 100 : 0,
+          cpl: pb.leads > 0 ? (pb.leadSpend ?? 0) / pb.leads : 0,
+          leadInboxRatio: pb.leadInbox > 0 ? (pb.leads / pb.leadInbox) * 100 : 0,
           activeCnt: pb.active || 0,
           pausedCnt: pb.paused || 0,
           totalCampaigns: (pb.active || 0) + (pb.paused || 0),
@@ -600,8 +625,10 @@ function FacebookAdsDashboard() {
       inbox: m.inbox,
       cpi: m.cpi,
       leads: m.leads,
+      leadSpend: m.leadSpend ?? 0,
+      leadInbox: m.leadInbox ?? 0,
       cpl: m.cpl,
-      leadInboxRatio: m.inbox > 0 ? (m.leads / m.inbox) * 100 : 0,
+      leadInboxRatio: m.leadInbox > 0 ? (m.leads / m.leadInbox) * 100 : 0,
     }));
     if (search) {
       const q = search.toLowerCase();
@@ -625,11 +652,13 @@ function FacebookAdsDashboard() {
     const totalSpend = campaigns.reduce((s, c) => s + c.spend, 0);
     const totalInbox = campaigns.reduce((s, c) => s + c.inbox, 0);
     const totalLeads = campaigns.reduce((s, c) => s + c.leads, 0);
+    const leadSpend = campaigns.reduce((s, c) => s + c.leadSpend, 0);
+    const leadInbox = campaigns.reduce((s, c) => s + c.leadInbox, 0);
     return {
-      totalSpend, totalInbox, totalLeads,
+      totalSpend, totalInbox, totalLeads, leadSpend, leadInbox,
       avgCPI: totalInbox > 0 ? totalSpend / totalInbox : 0,
-      avgCPL: totalLeads > 0 ? totalSpend / totalLeads : 0,
-      ratio: totalInbox > 0 ? (totalLeads / totalInbox) * 100 : 0,
+      avgCPL: totalLeads > 0 ? leadSpend / totalLeads : 0,
+      ratio: leadInbox > 0 ? (totalLeads / leadInbox) * 100 : 0,
     };
   }, [campaigns]);
 
@@ -639,14 +668,16 @@ function FacebookAdsDashboard() {
       const totalSpend = pages.reduce((s, p) => s + p.spend, 0);
       const totalInbox = pages.reduce((s, p) => s + p.inbox, 0);
       const totalLeads = pages.reduce((s, p) => s + p.leads, 0);
+      const leadSpend = pages.reduce((s, p) => s + p.leadSpend, 0);
+      const leadInbox = pages.reduce((s, p) => s + p.leadInbox, 0);
       const totalImpressions = pages.reduce((s, p) => s + ((p as any).impressions || 0), 0);
       const totalClicks = pages.reduce((s, p) => s + ((p as any).clicks || 0), 0);
       const active = pages.reduce((s, p) => s + p.activeCnt, 0);
       return {
-        totalSpend, totalInbox, totalLeads, totalImpressions, totalClicks,
+        totalSpend, totalInbox, totalLeads, totalImpressions, totalClicks, leadSpend, leadInbox,
         avgCPI: totalInbox > 0 ? totalSpend / totalInbox : 0,
-        avgCPL: totalLeads > 0 ? totalSpend / totalLeads : 0,
-        ratio:  totalInbox > 0 ? (totalLeads / totalInbox) * 100 : 0,
+        avgCPL: totalLeads > 0 ? leadSpend / totalLeads : 0,
+        ratio:  leadInbox > 0 ? (totalLeads / leadInbox) * 100 : 0,
         ctr:    totalImpressions > 0 ? (totalClicks / totalImpressions) * 100 : 0,
         active,
       };
@@ -658,6 +689,8 @@ function FacebookAdsDashboard() {
     const totalSpend = src.reduce((s, a) => s + a.spend, 0);
     const totalInbox = src.reduce((s, a) => s + a.inbox, 0);
     const totalLeads = src.reduce((s, a) => s + a.leads, 0);
+    const leadSpend = src.reduce((s, a) => s + (a.leadSpend ?? 0), 0);
+    const leadInbox = src.reduce((s, a) => s + (a.leadInbox ?? 0), 0);
     const totalImpressions = src.reduce((s, a) => s + a.impressions, 0);
     const totalClicks = src.reduce((s, a) => s + a.clicks, 0);
 
@@ -666,14 +699,22 @@ function FacebookAdsDashboard() {
     const active = filteredRaw.filter(m => m.status === "active").length;
 
     return {
-      totalSpend, totalInbox, totalLeads, totalImpressions, totalClicks,
+      totalSpend, totalInbox, totalLeads, totalImpressions, totalClicks, leadSpend, leadInbox,
       avgCPI: totalInbox > 0 ? totalSpend / totalInbox : 0,
-      avgCPL: totalLeads > 0 ? totalSpend / totalLeads : 0,
-      ratio:  totalInbox > 0 ? (totalLeads / totalInbox) * 100 : 0,
+      avgCPL: totalLeads > 0 ? leadSpend / totalLeads : 0,
+      ratio:  leadInbox > 0 ? (totalLeads / leadInbox) * 100 : 0,
       ctr:    totalImpressions > 0 ? (totalClicks / totalImpressions) * 100 : 0,
       active,
     };
   }, [pages, raw, globalAdContent, search, serviceFilter, selectedPages]);
+
+  const sourceOf = useCallback((pageId: string) => leadSources[pageId]?.source ?? "meta", [leadSources]);
+
+  // Pages behind the numbers on screen, for the "where leads come from" box.
+  const leadNotePages = useMemo(() => {
+    const rows = selectedPages.size ? raw.filter(m => selectedPages.has(m.pageId)) : raw;
+    return rows.filter(m => m.spend > 0 || m.inbox > 0).map(m => ({ pageId: m.pageId, pageName: m.pageName || m.clinic }));
+  }, [raw, selectedPages]);
 
   function toggleSort(key: SortKey) {
     if (sortKey === key) setSortDir(d => d === "desc" ? "asc" : "desc");
@@ -1032,9 +1073,9 @@ function FacebookAdsDashboard() {
             { label: "ใช้เงินไป", sub: "Spent", value: thb(kpis.totalSpend), icon: DollarSign, accent: false },
             { label: "แชทเข้า", sub: "Inbox", value: num(kpis.totalInbox), icon: MessageCircle, accent: false },
             { label: "ต้นทุนต่อแชท", sub: "CPI", value: thb(kpis.avgCPI), icon: Target, accent: false },
-            { label: "ลีด", sub: "Lead", value: num(kpis.totalLeads), icon: Users, accent: true },
-            { label: "ต้นทุนต่อลีด", sub: "CPL", value: thb(kpis.avgCPL), icon: Target, accent: false },
-            { label: "ลีดต่อแชท", sub: "% L/I", value: pct(kpis.ratio), icon: Activity, accent: true },
+            { label: "ลีด", sub: "Pancake", value: num(kpis.totalLeads), icon: Users, accent: true },
+            { label: "ต้นทุนต่อลีด", sub: "Pancake", value: kpis.totalLeads > 0 ? thb(kpis.avgCPL) : "—", icon: Target, accent: false },
+            { label: "ลีดต่อแชท", sub: "Pancake", value: kpis.leadInbox > 0 ? pct(kpis.ratio) : "—", icon: Activity, accent: true },
           ].map((k, i) => {
             const Icon = k.icon;
             return (
@@ -1051,6 +1092,12 @@ function FacebookAdsDashboard() {
         </div>
       </div>
       )}
+
+      {/* ── Where leads come from (every view) ── */}
+      <div className="mb-6">
+        <LeadSourceNote sources={leadSources} pages={leadNotePages}
+          totals={{ spend: kpis.totalSpend, inbox: kpis.totalInbox, leads: kpis.totalLeads, leadSpend: kpis.leadSpend, leadInbox: kpis.leadInbox }} />
+      </div>
 
       {/* ── Main Content Area ── */}
       {view === 'overview' ? (
@@ -1144,7 +1191,7 @@ function FacebookAdsDashboard() {
                     <p className="text-xl font-bold text-os-text leading-none">{thb(kpis.totalSpend)}</p>
                   </div>
                   <div>
-                    <p className="text-[9px] text-os-muted font-bold uppercase mb-0.5">ยอด Leads รวม</p>
+                    <p className="text-[9px] text-os-muted font-bold uppercase mb-0.5 flex items-center gap-1.5">ยอดลีดรวม <PancakeChip short /></p>
                     <p className="text-xl font-bold text-os-lime leading-none">{num(kpis.totalLeads)} <span className="text-xs font-medium">คน</span></p>
                   </div>
                 </div>
@@ -1154,7 +1201,7 @@ function FacebookAdsDashboard() {
             <div className="lg:col-span-4 grid grid-cols-2 sm:grid-cols-4 gap-4">
               {[
                 { title: "ต้นทุนต่อแชท (CPI)", value: thb(kpis.avgCPI), icon: MessageCircle, color: "text-os-text", bg: "bg-white/[0.04]", border: "border-white/[0.06]" },
-                { title: "ต้นทุนต่อลีด (CPL)", value: thb(kpis.avgCPL), icon: Users, color: "text-os-text", bg: "bg-white/[0.04]", border: "border-white/[0.06]" },
+                { title: "ต้นทุนต่อลีด (Pancake)", value: kpis.totalLeads > 0 ? thb(kpis.avgCPL) : "—", icon: Users, color: "text-os-text", bg: "bg-white/[0.04]", border: "border-white/[0.06]" },
                 { title: "การเข้าถึง (Imp.)", value: num(kpis.totalImpressions), icon: Eye, color: "text-os-text", bg: "bg-white/[0.04]", border: "border-white/[0.06]" },
                 { title: "จำนวนแชท (Inbox)", value: num(kpis.totalInbox), icon: MessageSquare, color: "text-os-text", bg: "bg-os-violet/10", border: "border-os-violet/30" },
               ].map((stat, i) => (
@@ -1183,7 +1230,7 @@ function FacebookAdsDashboard() {
                     { step: 1, label: "Impressions", value: num(kpis.totalImpressions), drop: null, color: "text-os-text", bg: "bg-sky-500" },
                     { step: 2, label: "Clicks", value: num(kpis.totalClicks), drop: kpis.totalImpressions ? pct(kpis.totalClicks/kpis.totalImpressions*100) : "0%", color: "text-os-text", bg: "bg-blue-500" },
                     { step: 3, label: "Inbox", value: num(kpis.totalInbox), drop: kpis.totalClicks ? pct(kpis.totalInbox/kpis.totalClicks*100) : "0%", color: "text-os-text", bg: "bg-purple-500" },
-                    { step: 4, label: "Leads", value: num(kpis.totalLeads), drop: kpis.totalInbox ? pct(kpis.totalLeads/kpis.totalInbox*100) : "0%", color: "text-os-lime", bg: "bg-emerald-500" },
+                    { step: 4, label: "ลีด (Pancake)", value: num(kpis.totalLeads), drop: kpis.leadInbox ? `${pct(kpis.ratio)} ของแชทเพจ Pancake` : "—", color: "text-os-lime", bg: "bg-emerald-500" },
                   ].map((s, i) => (
                     <div key={s.step} className="relative flex flex-col items-center text-center group">
                       <div className={`w-12 h-12 rounded-2xl bg-os-bg ring-1 ring-white/[0.08] flex flex-col items-center justify-center mb-3 relative z-10 transition-transform group-hover:scale-110`}>
@@ -1305,7 +1352,7 @@ function FacebookAdsDashboard() {
                       onClick={() => setCreativeTab('leads')}
                       className={`px-3 py-1 text-[10px] font-bold rounded-md transition-all ${creativeTab === 'leads' ? 'bg-os-lime/20 text-os-lime' : 'text-os-muted hover:text-os-text'}`}
                     >
-                      TOP 4 LEADS
+                      TOP 4 ลีด (Pancake)
                     </button>
                   </div>
                 </div>
@@ -1341,12 +1388,12 @@ function FacebookAdsDashboard() {
                           <p className="text-[10px] font-bold text-os-text mb-1.5 truncate drop-">{ad.adName}</p>
                           <div className="bg-black/60 backdrop-blur-sm rounded-lg p-1.5 ring-1 ring-white/[0.08] flex justify-between items-end">
                             <div>
-                              <p className="text-[8px] text-os-muted font-bold uppercase mb-0.5">{creativeTab === 'inbox' ? 'Inbox' : 'Leads'}</p>
-                              <p className={`text-[11px] font-bold leading-none ${creativeTab === 'inbox' ? 'text-os-text' : 'text-os-lime'}`}>{creativeTab === 'inbox' ? ad.inbox : ad.leads}</p>
+                              <p className="text-[8px] text-os-muted font-bold uppercase mb-0.5">{creativeTab === 'inbox' ? 'Inbox' : 'ลีด Pancake'}</p>
+                              <p className={`text-[11px] font-bold leading-none ${creativeTab === 'inbox' ? 'text-os-text' : 'text-os-lime'}`}>{creativeTab === 'inbox' ? ad.inbox : <LeadCell row={ad} chip={false} />}</p>
                             </div>
                             <div className="text-right">
-                              <p className="text-[8px] text-os-muted font-bold uppercase mb-0.5">{creativeTab === 'inbox' ? 'CPI' : 'CPL'}</p>
-                              <p className={`text-[11px] font-bold leading-none ${creativeTab === 'inbox' ? 'text-os-text' : 'text-os-text'}`}>{creativeTab === 'inbox' ? thb(ad.cpi) : thb(ad.cpl)}</p>
+                              <p className="text-[8px] text-os-muted font-bold uppercase mb-0.5">{creativeTab === 'inbox' ? 'CPI' : '฿/ลีด'}</p>
+                              <p className={`text-[11px] font-bold leading-none ${creativeTab === 'inbox' ? 'text-os-text' : 'text-os-text'}`}>{creativeTab === 'inbox' ? thb(ad.cpi) : <CplCell row={ad} />}</p>
                             </div>
                           </div>
                         </div>
@@ -1377,8 +1424,8 @@ function FacebookAdsDashboard() {
                       <th className="px-2 py-2 text-right text-[10px] font-bold text-os-muted uppercase">Spend</th>
                       <th className="px-2 py-2 text-right text-[10px] font-bold text-os-muted uppercase">CPI</th>
                       <th className="px-2 py-2 text-right text-[10px] font-bold text-os-muted uppercase">Inbox</th>
-                      <th className="px-2 py-2 text-right text-[10px] font-bold text-os-muted uppercase">Lead</th>
-                      <th className="px-2 py-2 text-right text-[10px] font-bold text-os-muted uppercase">% L/I</th>
+                      <th className="px-2 py-2 text-right text-[10px] font-bold text-os-muted uppercase">ลีด</th>
+                      <th className="px-2 py-2 text-right text-[10px] font-bold text-os-muted uppercase">ลีด/แชท</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -1389,8 +1436,8 @@ function FacebookAdsDashboard() {
                           <td className="px-2 py-2.5 text-right text-[11px] font-bold text-os-text">{thb(p.spend)}</td>
                           <td className="px-2 py-2.5 text-right text-[11px] text-os-text">{thb(p.cpi)}</td>
                           <td className="px-2 py-2.5 text-right text-[11px] font-bold text-os-text">{num(p.inbox)}</td>
-                          <td className="px-2 py-2.5 text-right text-[11px] font-bold text-os-text">{num(p.leads)}</td>
-                          <td className="px-2 py-2.5 text-right text-[11px] font-bold text-os-lime">{pct(p.inbox > 0 ? (p.leads / p.inbox) * 100 : 0)}</td>
+                          <td className="px-2 py-2.5 text-right text-[11px] font-bold text-os-text"><LeadCell row={p} /></td>
+                          <td className="px-2 py-2.5 text-right text-[11px] font-bold text-os-lime"><LeadRateCell row={p} /></td>
                         </tr>
                       ))
                     ) : (
@@ -1400,8 +1447,8 @@ function FacebookAdsDashboard() {
                           <td className="px-2 py-2.5 text-right text-[11px] font-bold text-os-text">{thb(svc.spend)}</td>
                           <td className="px-2 py-2.5 text-right text-[11px] text-os-text">{thb(svc.cpi)}</td>
                           <td className="px-2 py-2.5 text-right text-[11px] font-bold text-os-text">{num(svc.inbox)}</td>
-                          <td className="px-2 py-2.5 text-right text-[11px] font-bold text-os-text">{num(svc.leads)}</td>
-                          <td className="px-2 py-2.5 text-right text-[11px] font-bold text-os-lime">{pct(svc.inbox > 0 ? (svc.leads / svc.inbox) * 100 : 0)}</td>
+                          <td className="px-2 py-2.5 text-right text-[11px] font-bold text-os-text"><LeadCell row={svc} /></td>
+                          <td className="px-2 py-2.5 text-right text-[11px] font-bold text-os-lime"><LeadRateCell row={svc} /></td>
                         </tr>
                       ))
                     )}
@@ -1437,9 +1484,9 @@ function FacebookAdsDashboard() {
                   ["spend",          "Spend"],
                   ["inbox",          "Inbox"],
                   ["cpi",            "CPI"],
-                  ["leads",          "Lead"],
-                  ["cpl",            "CPL"],
-                  ["leadInboxRatio", "% L/I"],
+                  ["leads",          "ลีด"],
+                  ["cpl",            "฿/ลีด"],
+                  ["leadInboxRatio", "ลีด/แชท"],
                 ] as [SortKey, string][]).map(([key, label]) => (
                   <th key={key} onClick={() => toggleSort(key)}
                     className="px-1 sm:px-2 py-2 text-[9px] sm:text-[10px] font-bold text-os-muted uppercase tracking-wider text-right cursor-pointer hover:text-os-lime select-none transition-colors whitespace-nowrap">
@@ -1467,7 +1514,9 @@ function FacebookAdsDashboard() {
               ) : pages.map((p, i) => {
                 const avgSpend = kpis.totalSpend / pages.length;
                 const avgInbox = kpis.totalInbox / pages.length;
-                const avgLeads = kpis.totalLeads / pages.length;
+                const leadRows = pages.filter(x => x.leadSpend > 0 || x.leads > 0).length || 1;
+                const avgLeads = kpis.totalLeads / leadRows;
+                const noPancake = rowLeadKind(p) === "meta";
 
                 const spendGood = p.spend > 0 && p.spend < avgSpend * 0.85;
                 const spendBad  = p.spend > avgSpend * 1.15;
@@ -1511,14 +1560,14 @@ function FacebookAdsDashboard() {
                     <span className={cpiGood ? good : cpiBad ? bad : base}>{thb(p.cpi)}</span>
                   </td>
                   <td className="px-1 sm:px-2 py-2 text-right whitespace-nowrap text-[10px] sm:text-[11px]">
-                    <span className={leadGood ? good : leadBad ? bad : base}>{p.leads}</span>
+                    {noPancake ? <LeadCell row={p} /> : <span className={leadGood ? good : leadBad ? bad : base}>{p.leads}</span>}
                   </td>
                   <td className="px-1 sm:px-2 py-2 text-right whitespace-nowrap text-[10px] sm:text-[11px]">
-                    <span className={cplGood ? good : cplBad ? bad : base}>{thb(p.cpl)}</span>
+                    {noPancake ? <CplCell row={p} /> : <span className={cplGood ? good : cplBad ? bad : base}>{p.leads > 0 ? thb(p.cpl) : "—"}</span>}
                   </td>
                   <td className="px-1 sm:px-2 py-2 text-right whitespace-nowrap text-[10px] sm:text-[11px]">
-                    <span className={p.inbox > 0 ? (ratioGood ? good : ratioBad ? bad : base) : "text-os-muted/30"}>
-                      {p.inbox > 0 ? pct(p.leadInboxRatio) : "—"}
+                    <span className={p.leadInbox > 0 ? (ratioGood ? good : ratioBad ? bad : base) : "text-os-muted/30"}>
+                      {p.leadInbox > 0 ? pct(p.leadInboxRatio) : "—"}
                     </span>
                   </td>
                 </tr>
@@ -1535,11 +1584,14 @@ function FacebookAdsDashboard() {
                   <td className="px-3 py-4 text-right font-bold text-os-lime text-sm">{thb(kpis.totalSpend)}</td>
                   <td className="px-3 py-4 text-right font-bold text-os-text text-sm">{num(kpis.totalInbox)}</td>
                   <td className="px-3 py-4 text-right font-medium text-os-text/80 text-[11px]">avg {thb(kpis.avgCPI)}</td>
-                  <td className="px-3 py-4 text-right font-bold text-os-text text-sm">{num(kpis.totalLeads)}</td>
-                  <td className="px-3 py-4 text-right font-medium text-os-text/80 text-[11px]">avg {thb(kpis.avgCPL)}</td>
+                  <td className="px-3 py-4 text-right font-bold text-os-text text-sm">
+                    <div>{num(kpis.totalLeads)} <span className="text-[10px] font-medium text-emerald-300">ลีด</span></div>
+                    {kpis.totalInbox - kpis.leadInbox > 0 && <div className="mt-0.5 text-[10px] font-medium text-amber-300 whitespace-nowrap">แยก: แชท Meta {num(kpis.totalInbox - kpis.leadInbox)} (ไม่ใช่ลีด)</div>}
+                  </td>
+                  <td className="px-3 py-4 text-right font-medium text-os-text/80 text-[11px]">{kpis.totalLeads > 0 ? `avg ${thb(kpis.avgCPL)}` : "—"}</td>
                   <td className="px-3 py-4 text-right font-bold">
                     <span className={`px-2 py-1 rounded-lg text-xs ${kpis.ratio >= 20 ? "bg-os-lime/10 text-os-lime" : kpis.ratio >= 10 ? "bg-amber-500/10 text-amber-400" : "bg-red-500/10 text-red-400"}`}>
-                      {pct(kpis.ratio)}
+                      {kpis.leadInbox > 0 ? pct(kpis.ratio) : "—"}
                     </span>
                   </td>
                 </tr>
@@ -1560,9 +1612,9 @@ function FacebookAdsDashboard() {
                   ["spend",          "Spend"],
                   ["inbox",          "Inbox"],
                   ["cpi",            "CPI"],
-                  ["leads",          "Lead"],
-                  ["cpl",            "CPL"],
-                  ["leadInboxRatio", "% L/I"],
+                  ["leads",          "ลีด"],
+                  ["cpl",            "฿/ลีด"],
+                  ["leadInboxRatio", "ลีด/แชท"],
                 ] as [SortKey, string][]).map(([key, label]) => (
                   <th key={key} onClick={() => toggleSort(key)}
                     className="px-1 sm:px-2 py-2 text-[9px] sm:text-[10px] font-bold text-os-muted uppercase tracking-wider text-right cursor-pointer hover:text-os-lime select-none transition-colors whitespace-nowrap">
@@ -1590,7 +1642,9 @@ function FacebookAdsDashboard() {
               ) : campaigns.map((c, i) => {
                 const avgSpend = campaignKpis.totalSpend / campaigns.length;
                 const avgInbox = campaignKpis.totalInbox / campaigns.length;
-                const avgLeads = campaignKpis.totalLeads / campaigns.length;
+                const leadRows = campaigns.filter(x => x.leadSpend > 0 || x.leads > 0).length || 1;
+                const avgLeads = campaignKpis.totalLeads / leadRows;
+                const noPancake = rowLeadKind(c) === "meta";
 
                 const spendGood = c.spend > 0 && c.spend < avgSpend * 0.85;
                 const spendBad  = c.spend > avgSpend * 1.15;
@@ -1634,14 +1688,14 @@ function FacebookAdsDashboard() {
                     <span className={cpiGood ? good : cpiBad ? bad : base}>{thb(c.cpi)}</span>
                   </td>
                   <td className="px-1 sm:px-2 py-2 text-right whitespace-nowrap text-[10px] sm:text-[11px]">
-                    <span className={leadGood ? good : leadBad ? bad : base}>{c.leads}</span>
+                    {noPancake ? <LeadCell row={c} /> : <span className={leadGood ? good : leadBad ? bad : base}>{c.leads}</span>}
                   </td>
                   <td className="px-1 sm:px-2 py-2 text-right whitespace-nowrap text-[10px] sm:text-[11px]">
-                    <span className={cplGood ? good : cplBad ? bad : base}>{thb(c.cpl)}</span>
+                    {noPancake ? <CplCell row={c} /> : <span className={cplGood ? good : cplBad ? bad : base}>{c.leads > 0 ? thb(c.cpl) : "—"}</span>}
                   </td>
                   <td className="px-1 sm:px-2 py-2 text-right whitespace-nowrap text-[10px] sm:text-[11px]">
-                    <span className={c.inbox > 0 ? (ratioGood ? good : ratioBad ? bad : base) : "text-os-muted/30"}>
-                      {c.inbox > 0 ? pct(c.leadInboxRatio) : "—"}
+                    <span className={c.leadInbox > 0 ? (ratioGood ? good : ratioBad ? bad : base) : "text-os-muted/30"}>
+                      {c.leadInbox > 0 ? pct(c.leadInboxRatio) : "—"}
                     </span>
                   </td>
                 </tr>
@@ -1658,11 +1712,14 @@ function FacebookAdsDashboard() {
                   <td className="px-3 py-4 text-right font-bold text-os-lime text-sm">{thb(campaignKpis.totalSpend)}</td>
                   <td className="px-3 py-4 text-right font-bold text-os-text text-sm">{num(campaignKpis.totalInbox)}</td>
                   <td className="px-3 py-4 text-right font-medium text-os-text/80 text-[11px]">avg {thb(campaignKpis.avgCPI)}</td>
-                  <td className="px-3 py-4 text-right font-bold text-os-text text-sm">{num(campaignKpis.totalLeads)}</td>
-                  <td className="px-3 py-4 text-right font-medium text-os-text/80 text-[11px]">avg {thb(campaignKpis.avgCPL)}</td>
+                  <td className="px-3 py-4 text-right font-bold text-os-text text-sm">
+                    <div>{num(campaignKpis.totalLeads)} <span className="text-[10px] font-medium text-emerald-300">ลีด</span></div>
+                    {campaignKpis.totalInbox - campaignKpis.leadInbox > 0 && <div className="mt-0.5 text-[10px] font-medium text-amber-300 whitespace-nowrap">แยก: แชท Meta {num(campaignKpis.totalInbox - campaignKpis.leadInbox)} (ไม่ใช่ลีด)</div>}
+                  </td>
+                  <td className="px-3 py-4 text-right font-medium text-os-text/80 text-[11px]">{campaignKpis.totalLeads > 0 ? `avg ${thb(campaignKpis.avgCPL)}` : "—"}</td>
                   <td className="px-3 py-4 text-right font-bold">
                     <span className={`px-2 py-1 rounded-lg text-xs ${campaignKpis.ratio >= 20 ? "bg-os-lime/10 text-os-lime" : campaignKpis.ratio >= 10 ? "bg-amber-500/10 text-amber-400" : "bg-red-500/10 text-red-400"}`}>
-                      {pct(campaignKpis.ratio)}
+                      {campaignKpis.leadInbox > 0 ? pct(campaignKpis.ratio) : "—"}
                     </span>
                   </td>
                 </tr>
@@ -1681,7 +1738,7 @@ function FacebookAdsDashboard() {
                   <th className="px-1 sm:px-3 py-2 text-left text-[10px] font-bold text-os-muted uppercase tracking-wider max-w-[100px] sm:max-w-[200px]">Service</th>
                   {([
                     ['spend', 'Spend'], ['inbox', 'Inbox'], ['cpi', 'CPI'],
-                    ['leads', 'Lead'], ['cpl', 'CPL'], ['convRate', '% L/I'],
+                    ['leads', 'ลีด'], ['cpl', '฿/ลีด'], ['convRate', 'ลีด/แชท'],
                   ] as [keyof GlobalAdItem, string][]).map(([k, label]) => (
                     <th key={k}
                       onClick={() => setSvcSort(prev => ({ key: k, dir: prev.key === k && prev.dir === 'desc' ? 'asc' : 'desc' }))}
@@ -1707,10 +1764,11 @@ function FacebookAdsDashboard() {
                     });
                   const avgSpend = sorted.reduce((s, a) => s + a.spend, 0) / (sorted.length || 1);
                   const avgInbox = sorted.reduce((s, a) => s + a.inbox, 0) / (sorted.length || 1);
-                  const avgLeads = sorted.reduce((s, a) => s + a.leads, 0) / (sorted.length || 1);
+                  const lt = sumLeadFields(sorted);
+                  const avgLeads = lt.leads / (sorted.filter(a => a.leads > 0 || a.leadSpend > 0).length || 1);
                   const overallCPI = sorted.reduce((s, a) => s + a.inbox, 0) > 0 ? sorted.reduce((s, a) => s + a.spend, 0) / sorted.reduce((s, a) => s + a.inbox, 0) : 0;
-                  const overallCPL = sorted.reduce((s, a) => s + a.leads, 0) > 0 ? sorted.reduce((s, a) => s + a.spend, 0) / sorted.reduce((s, a) => s + a.leads, 0) : 0;
-                  const overallRatio = sorted.reduce((s, a) => s + a.inbox, 0) > 0 ? (sorted.reduce((s, a) => s + a.leads, 0) / sorted.reduce((s, a) => s + a.inbox, 0)) * 100 : 0;
+                  const overallCPL = lt.leads > 0 ? lt.leadSpend / lt.leads : 0;
+                  const overallRatio = lt.leadInbox > 0 ? (lt.leads / lt.leadInbox) * 100 : 0;
 
                   const good = "text-os-lime font-bold";
                   const bad  = "text-red-400 font-bold ring-1 ring-red-500/40 rounded px-1.5 py-0.5 bg-red-500/10";
@@ -1725,9 +1783,12 @@ function FacebookAdsDashboard() {
                     const cpiBad    = svc.cpi > overallCPI * 1.15;
                     const leadGood  = svc.leads > avgLeads * 1.15;
                     const leadBad   = svc.leads > 0 && svc.leads < avgLeads * 0.85;
-                    const cplGood   = svc.cpl > 0 && svc.cpl < overallCPL * 0.85;
-                    const cplBad    = svc.cpl > overallCPL * 1.15;
-                    const ratioVal  = svc.inbox > 0 ? (svc.leads / svc.inbox) * 100 : 0;
+                    const svcCpl    = svc.leads > 0 ? svc.leadSpend / svc.leads : 0;
+                    const cplGood   = svcCpl > 0 && svcCpl < overallCPL * 0.85;
+                    const cplBad    = svcCpl > overallCPL * 1.15;
+                    const ratioVal  = svc.leadInbox > 0 ? (svc.leads / svc.leadInbox) * 100 : 0;
+                    const noPancake = rowLeadKind(svc) === "meta";
+                    const mixed = rowLeadKind(svc) === "mixed";
                     const ratioGood = ratioVal > overallRatio * 1.15;
                     const ratioBad  = ratioVal > 0 && ratioVal < overallRatio * 0.85;
 
@@ -1739,11 +1800,11 @@ function FacebookAdsDashboard() {
                       <td className="px-1 sm:px-2 py-2 text-right whitespace-nowrap text-[10px] sm:text-[11px]"><span className={spendGood ? good : spendBad ? bad : base}>{thb(svc.spend)}</span></td>
                       <td className="px-1 sm:px-2 py-2 text-right whitespace-nowrap text-[10px] sm:text-[11px]"><span className={inboxGood ? good : inboxBad ? bad : base}>{num(svc.inbox)}</span></td>
                       <td className="px-1 sm:px-2 py-2 text-right whitespace-nowrap text-[10px] sm:text-[11px]"><span className={cpiGood ? good : cpiBad ? bad : base}>{thb(svc.cpi)}</span></td>
-                      <td className="px-1 sm:px-2 py-2 text-right whitespace-nowrap text-[10px] sm:text-[11px]"><span className={leadGood ? good : leadBad ? bad : base}>{svc.leads || "—"}</span></td>
-                      <td className="px-1 sm:px-2 py-2 text-right whitespace-nowrap text-[10px] sm:text-[11px]"><span className={cplGood ? good : cplBad ? bad : base}>{svc.leads > 0 ? thb(svc.cpl) : "—"}</span></td>
+                      <td className="px-1 sm:px-2 py-2 text-right whitespace-nowrap text-[10px] sm:text-[11px]">{noPancake ? <LeadCell row={svc} /> : <span className={leadGood ? good : leadBad ? bad : base}>{svc.leads || "—"}{mixed && <span className="text-[10px] font-bold text-amber-300">*</span>}</span>}</td>
+                      <td className="px-1 sm:px-2 py-2 text-right whitespace-nowrap text-[10px] sm:text-[11px]">{noPancake ? <CplCell row={svc} /> : <span className={cplGood ? good : cplBad ? bad : base}>{svc.leads > 0 ? thb(svcCpl) : "—"}</span>}</td>
                       <td className="px-1 sm:px-2 py-2 text-right whitespace-nowrap text-[10px] sm:text-[11px]">
-                        <span className={svc.inbox > 0 ? (ratioGood ? good : ratioBad ? bad : base) : "text-os-muted/30"}>
-                          {svc.inbox > 0 ? pct(ratioVal) : "—"}
+                        <span className={svc.leadInbox > 0 ? (ratioGood ? good : ratioBad ? bad : base) : "text-os-muted/30"}>
+                          {svc.leadInbox > 0 ? pct(ratioVal) : "—"}
                         </span>
                       </td>
                     </tr>
@@ -1752,6 +1813,7 @@ function FacebookAdsDashboard() {
                 })()}
               </tbody>
             </table>
+            <MixedRowFootnote />
           </div>
       )}
 
@@ -1777,7 +1839,7 @@ function FacebookAdsDashboard() {
                         ? 'bg-os-lime/20 text-os-lime'
                         : 'text-os-muted hover:text-os-text hover:bg-white/5'
                     }`}>
-                    {k === 'spend' ? 'Spent' : k === 'inbox' ? 'Inbox' : k === 'cpi' ? 'CPI' : 'Lead'}
+                    {k === 'spend' ? 'Spent' : k === 'inbox' ? 'Inbox' : k === 'cpi' ? 'CPI' : 'ลีด'}
                     {svcSort.key === k && (svcSort.dir === 'desc' ? ' ↓' : ' ↑')}
                   </button>
                 ))}
@@ -1792,8 +1854,8 @@ function FacebookAdsDashboard() {
                     <th className="px-2 py-2 text-right text-[10px] font-bold text-os-muted uppercase tracking-wider">Spent</th>
                     <th className="px-2 py-2 text-right text-[10px] font-bold text-os-muted uppercase tracking-wider">Inbox</th>
                     <th className="px-2 py-2 text-right text-[10px] font-bold text-os-muted uppercase tracking-wider">CPI</th>
-                    <th className="px-2 py-2 text-right text-[10px] font-bold text-os-muted uppercase tracking-wider">Lead</th>
-                    <th className="px-2 py-2 text-right text-[10px] font-bold text-os-muted uppercase tracking-wider">Conv%</th>
+                    <th className="px-2 py-2 text-right text-[10px] font-bold text-os-muted uppercase tracking-wider">ลีด</th>
+                    <th className="px-2 py-2 text-right text-[10px] font-bold text-os-muted uppercase tracking-wider">ลีด/แชท</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -1918,7 +1980,7 @@ function FacebookAdsDashboard() {
                               <span className="text-os-text/90 font-bold tabular-nums" style={{ width: zc.bdW[1], textAlign: "right", flexShrink: 0 }}>{thb(pg.spend)}</span>
                               <span className="text-os-text/90 font-bold tabular-nums" style={{ width: zc.bdW[2], textAlign: "right", flexShrink: 0 }}>{num(pg.inbox)}<span className="text-[0.75em] ml-1 opacity-60">ib</span></span>
                               <span className="text-os-text/80 font-medium tabular-nums" style={{ width: zc.bdW[3], textAlign: "right", flexShrink: 0 }}><span className="text-[0.75em] opacity-60 mr-1">CPI</span>{pg.inbox > 0 ? thb(pg.spend / pg.inbox) : "—"}</span>
-                              <span className="text-os-text/90 font-bold tabular-nums" style={{ width: zc.bdW[4], textAlign: "right", flexShrink: 0 }}>{pg.leads}<span className="text-[0.75em] ml-1 opacity-60">ld</span></span>
+                              <span className="text-os-text/90 font-bold tabular-nums" style={{ width: zc.bdW[4], textAlign: "right", flexShrink: 0 }}>{sourceOf(pg.pageId) === "pancake" ? <>{pg.leads}<span className="text-[0.75em] ml-1 opacity-60">ลีด</span></> : <span className="text-amber-300/90" title="เพจนี้ไม่มี Pancake: ไม่มีตัวเลขลีด">ไม่มีลีด</span>}</span>
                             </div>
                           ))}
                         </div>
@@ -1926,10 +1988,10 @@ function FacebookAdsDashboard() {
                       <td className={`px-3 py-3 text-right font-bold text-os-text whitespace-nowrap ${zc.mT}`}>{thb(ad.spend)}</td>
                       <td className={`px-3 py-3 text-right font-bold text-os-text whitespace-nowrap ${zc.mT}`}>{ad.inbox}</td>
                       <td className={`px-3 py-3 text-right font-medium text-os-text/80 whitespace-nowrap ${zc.cT}`}>{thb(ad.cpi)}</td>
-                      <td className={`px-3 py-3 text-right font-bold text-os-text whitespace-nowrap ${zc.mT}`}>{ad.leads || "—"}</td>
+                      <td className={`px-3 py-3 text-right font-bold text-os-text whitespace-nowrap ${zc.mT}`}><LeadCell row={ad} /></td>
                       <td className={`px-3 py-3 text-right whitespace-nowrap ${zc.cT}`}>
-                        {ad.convRate > 0 ? (
-                          <span className={`${zc.cTag} bg-os-lime/10 text-os-lime font-bold border border-os-lime/20`}>{pct(ad.convRate)}</span>
+                        {ad.leadInbox > 0 && rowLeadKind(ad) !== "meta" ? (
+                          <span className={`${zc.cTag} bg-os-lime/10 text-os-lime font-bold border border-os-lime/20`}>{pct((ad.leads / ad.leadInbox) * 100)}</span>
                         ) : <span className="text-os-muted/30">—</span>}
                       </td>
                     </tr>
@@ -1940,6 +2002,7 @@ function FacebookAdsDashboard() {
           })}
               </tbody>
             </table>
+            <MixedRowFootnote />
           </div>
       )}
 

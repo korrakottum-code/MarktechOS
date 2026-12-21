@@ -17,7 +17,7 @@ interface ReportSet {
   name: string;
   pageIds: string[];
   pageNames: string[];
-  overview: { spend: number; inbox: number; leads: number; impressions: number; since: string; until: string };
+  overview: { spend: number; inbox: number; leads: number; pancakePages?: number; metaPages?: number; impressions: number; since: string; until: string };
 }
 
 function fmtCurrency(n: number) {
@@ -239,10 +239,14 @@ export default function ReportSetGallery({ canManage }: { canManage: boolean }) 
                 <span className="flex items-center gap-1.5 text-os-muted">
                   <MessageCircle size={12} className="text-os-text" /> {set.overview.inbox.toLocaleString("th-TH")} แชท
                 </span>
-                <span className="flex items-center gap-1.5 text-os-muted">
-                  <UsersIcon size={12} className="text-os-text" /> {set.overview.leads.toLocaleString("th-TH")} ลีด
+                <span className="flex items-center gap-1.5 text-os-muted" title="ลีด = แชทจากแอดที่ลูกค้าให้เบอร์ นับจาก Pancake">
+                  <UsersIcon size={12} className="text-emerald-300" />
+                  {set.overview.pancakePages ? <>{set.overview.leads.toLocaleString("th-TH")} ลีด <span className="text-emerald-300">Pancake</span></> : <span className="text-amber-300">ไม่มีลีด (ไม่มี Pancake)</span>}
                 </span>
               </div>
+              {!!set.overview.metaPages && !!set.overview.pancakePages && (
+                <p className="text-[10px] text-amber-300/90">{set.overview.metaPages} เพจไม่มี Pancake: ไม่นับในยอดลีด</p>
+              )}
               <p className="text-[10px] text-os-muted/60">7 วันล่าสุด</p>
             </button>
           ))}

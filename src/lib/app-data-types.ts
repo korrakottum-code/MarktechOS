@@ -9,8 +9,10 @@ export interface AdsMetric {
   spend: number;
   inbox: number;
   cpi: number;
-  leads: number;
-  cpl: number;
+  leads: number;        // Pancake leads (0 for pages without Pancake — see lib/lead-source)
+  leadSpend: number;    // spend on this row when its page has Pancake leads, else 0
+  leadInbox: number;    // chats on this row when its page has Pancake leads, else 0
+  cpl: number;          // leadSpend / leads
   roas: number;
   impressions: number;
   clicks: number;

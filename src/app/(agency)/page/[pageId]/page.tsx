@@ -8,6 +8,8 @@ import {
   ArrowLeft, Calendar, TrendingUp, Image, ThumbsUp, MessageSquare, Share2, Play,
   Filter, ChevronDown, ChevronUp,
 } from "lucide-react";
+import { REASON_TEXT, LEAD_WORDS, type LeadSourceInfo } from "@/lib/lead-source";
+import { LeadCell, CplCell, PancakeChip, MetaChip } from "@/components/agency/LeadLabels";
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 function toISO(d: Date) { return d.toISOString().slice(0, 10); }
@@ -26,16 +28,16 @@ function pct(n: number) { return `${n.toFixed(1)}%`; }
 // ── Data types ────────────────────────────────────────────────────────────────
 interface Campaign {
   id: string; campaign: string; spend: number; inbox: number; cpi: number;
-  leads: number; cpl: number; impressions: number; clicks: number;
+  leads: number; leadSpend: number; leadInbox: number; cpl: number; impressions: number; clicks: number;
   ctr: number; status: string;
 }
 interface DailyTrend {
-  date: string; spend: number; inbox: number; leads: number; impressions: number;
+  date: string; spend: number; inbox: number; leads: number; leadSpend: number; leadInbox: number; impressions: number;
 }
 interface AdContent {
   adName: string; campaignName: string; thumbnailUrl: string;
   spend: number; impressions: number; clicks: number; inbox: number;
-  leads: number; cpi: number; cpl: number; ctr: number;
+  leads: number; leadSpend: number; leadInbox: number; cpi: number; cpl: number; ctr: number;
   likes: number; comments: number; shares: number; videoViews: number;
   adCount: number; convRate: number;
 }
@@ -48,6 +50,7 @@ interface PageDataPayload {
   adByContent: AdContent[];
   pageName: string;
   adAccountId: string;
+  leadSource: LeadSourceInfo | null;
 }
 
 // Module-level cache keyed by `pageId|since|until` for instant re-renders when
@@ -63,6 +66,7 @@ function usePageData(pageId: string, since: string, until: string) {
   const [adByContent, setAdByContent] = useState<AdContent[]>([]);
   const [pageName, setPageName] = useState("");
   const [adAccountId, setAdAccountId] = useState("");
+  const [leadSource, setLeadSource] = useState<LeadSourceInfo | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -73,6 +77,7 @@ function usePageData(pageId: string, since: string, until: string) {
     setAdByContent(p.adByContent);
     setPageName(p.pageName);
     setAdAccountId(p.adAccountId);
+    setLeadSource(p.leadSource);
     setError(null);
   }, []);
 
@@ -104,6 +109,7 @@ function usePageData(pageId: string, since: string, until: string) {
         adByContent: json.adByContent ?? [],
         pageName: first ? (first.pageName || first.clinic) : "",
         adAccountId: first ? (first.adAccountId || "") : "",
+        leadSource: json.leadSources?.[pageId] ?? null,
       };
       pageDataCache.set(key, payload);
       pageDataCacheTime.set(key, Date.now());
@@ -125,7 +131,7 @@ function usePageData(pageId: string, since: string, until: string) {
 
   const reload = useCallback(() => load(since, until, { force: true }), [load, since, until]);
 
-  return { campaigns, trend, adContent, adByContent, pageName, adAccountId, loading, error, reload };
+  return { campaigns, trend, adContent, adByContent, pageName, adAccountId, leadSource, loading, error, reload };
 }
 
 type AdSort  = "spend" | "inbox" | "cpi" | "leads";
@@ -147,7 +153,8 @@ export default function PageDetailPage() {
   const [lightbox, setLightbox] = useState<{ url: string; name: string; spend: number; inbox: number; cpi: number; mediaType?: string } | null>(null);
   const [serviceFilter, setServiceFilter] = useState<string | null>(null);
 
-  const { campaigns, trend, adContent, adByContent, pageName, adAccountId, loading, error, reload } = usePageData(pageId, since, until);
+  const { campaigns, trend, adContent, adByContent, pageName, adAccountId, leadSource, loading, error, reload } = usePageData(pageId, since, until);
+  const hasPancake = leadSource?.source === "pancake";
 
   // ── Unique service names (sorted by spend) ───────────────────────────────
   const serviceNames = useMemo(() => {
@@ -175,8 +182,8 @@ export default function PageDetailPage() {
       return {
         spend: s, impressions: im, inbox: ib, leads: ld,
         cpi: ib > 0 ? s / ib : 0,
-        cpl: ld > 0 ? s / ld : 0,
-        convRate: ib > 0 ? (ld / ib) * 100 : 0,
+        cpl: ld > 0 && hasPancake ? s / ld : 0,
+        convRate: ib > 0 && hasPancake ? (ld / ib) * 100 : 0,
       };
     }
     const s  = campaigns.reduce((a, c) => a + c.spend, 0);
@@ -186,10 +193,10 @@ export default function PageDetailPage() {
     return {
       spend: s, impressions: im, inbox: ib, leads: ld,
       cpi: ib > 0 ? s / ib : 0,
-      cpl: ld > 0 ? s / ld : 0,
-      convRate: ib > 0 ? (ld / ib) * 100 : 0,
+      cpl: ld > 0 && hasPancake ? s / ld : 0,
+      convRate: ib > 0 && hasPancake ? (ld / ib) * 100 : 0,
     };
-  }, [campaigns, sortedAds, serviceFilter]);
+  }, [campaigns, sortedAds, serviceFilter, hasPancake]);
 
 
 
@@ -306,9 +313,9 @@ export default function PageDetailPage() {
             { label: "การมองเห็น",  value: num(kpis.impressions), icon: Eye,           accent: false },
             { label: "แชทเข้า",     value: num(kpis.inbox),       icon: MessageCircle, accent: false },
             { label: "ต้นทุนต่อแชท", value: thb(kpis.cpi),         icon: Target,        accent: false },
-            { label: "ลีด",         value: num(kpis.leads),       icon: Users,         accent: true },
-            { label: "ต้นทุนต่อลีด", value: kpis.leads > 0 ? thb(kpis.cpl) : "—", icon: Target, accent: false },
-            { label: "ลีดต่อแชท",   value: pct(kpis.convRate),    icon: Activity,      accent: true },
+            { label: "ลีด",         value: hasPancake ? num(kpis.leads) : "ไม่มี", icon: Users, accent: true, lead: true },
+            { label: "ต้นทุนต่อลีด", value: hasPancake && kpis.leads > 0 ? thb(kpis.cpl) : "—", icon: Target, accent: false, lead: true },
+            { label: "ลีดต่อแชท",   value: hasPancake && kpis.inbox > 0 ? pct(kpis.convRate) : "—", icon: Activity, accent: true, lead: true },
           ].map((card, i) => {
             const Icon = card.icon;
             return (
@@ -317,11 +324,21 @@ export default function PageDetailPage() {
                   <Icon size={13} className={card.accent ? "text-os-lime" : "text-os-faint"} />
                   <span className="truncate">{card.label}</span>
                 </div>
-                <p className={`mt-1.5 whitespace-nowrap text-[20px] font-bold tracking-tight lg:text-[16px] xl:text-[19px] 2xl:text-[22px] ${card.accent ? "text-os-lime" : "text-os-text"}`}>{card.value}</p>
+                <p className={`mt-1.5 whitespace-nowrap text-[20px] font-bold tracking-tight lg:text-[16px] xl:text-[19px] 2xl:text-[22px] ${"lead" in card && !hasPancake ? "text-amber-300/80" : card.accent ? "text-os-lime" : "text-os-text"}`}>{card.value}</p>
               </div>
             );
           })}
         </div>
+        {leadSource && (
+          <div className={`relative mt-3 flex flex-wrap items-center gap-2 rounded-xl px-3 py-2 text-[12px] ring-1 ${hasPancake ? "bg-emerald-500/5 ring-emerald-400/20 text-os-muted" : "bg-amber-500/10 ring-amber-400/30 text-amber-100/90"}`}>
+            {hasPancake ? <PancakeChip /> : <MetaChip />}
+            <span>
+              {hasPancake
+                ? LEAD_WORDS.pancakeMeaning
+                : <>{REASON_TEXT[leadSource.reason]} จึง<b>ไม่มีตัวเลขลีด</b> · ช่อง &quot;ลีด&quot; ในตารางด้านล่างแสดงจำนวนแชทจาก Meta แทน (สีส้ม) ซึ่งไม่ใช่ลีด</>}
+            </span>
+          </div>
+        )}
       </div>
 
       {/* ── Daily Trend Chart ── */}
@@ -348,7 +365,7 @@ export default function PageDetailPage() {
                   <div
                     className="w-full rounded-t bg-gradient-to-t from-os-lime/80 to-os-lime/60 group-hover:from-os-lime group-hover:to-os-lime transition-all cursor-pointer relative"
                     style={{ height: `${Math.max(barH, 2)}%` }}
-                    title={`${t.date}\nInbox: ${t.inbox}\nCPI: ${thb(cpi)}\nSpend: ${thb(t.spend)}\nLeads: ${t.leads}`}
+                    title={`${t.date}\nInbox: ${t.inbox}\nCPI: ${thb(cpi)}\nSpend: ${thb(t.spend)}${hasPancake ? `\nลีด (Pancake): ${t.leads}` : ""}`}
                   />
                   {/* Date label */}
                   {(trend.length <= 31 || i % 2 === 0) && (
@@ -429,9 +446,9 @@ export default function PageDetailPage() {
                     { key: "spend" as AdSort, label: "Spent" },
                     { key: "inbox" as AdSort, label: "Inbox" },
                     { key: "cpi" as AdSort, label: "CPI" },
-                    { key: "leads" as AdSort, label: "Lead" },
-                    { key: "cpi" as AdSort, label: "CPL", sortKey: "leads" as AdSort },
-                    { key: "leads" as AdSort, label: "%Lead/Inbox", sortKey: "leads" as AdSort },
+                    { key: "leads" as AdSort, label: "ลีด" },
+                    { key: "cpi" as AdSort, label: "฿/ลีด", sortKey: "leads" as AdSort },
+                    { key: "leads" as AdSort, label: "ลีด/แชท", sortKey: "leads" as AdSort },
                   ].map(col => (
                     <th key={col.label}
                       onClick={() => setAdSort(col.sortKey ?? col.key)}
@@ -458,10 +475,10 @@ export default function PageDetailPage() {
                       <td className="px-3 py-3.5 text-right font-bold text-os-text text-sm">{thb(ad.spend)}</td>
                       <td className="px-3 py-3.5 text-right font-bold text-os-text text-sm">{ad.inbox}</td>
                       <td className="px-3 py-3.5 text-right"><span className={cpiColor}>{thb(ad.cpi)}</span></td>
-                      <td className="px-3 py-3.5 text-right text-os-text font-bold text-sm">{ad.leads || "—"}</td>
-                      <td className="px-3 py-3.5 text-right text-os-text/80 font-medium">{ad.leads > 0 ? thb(ad.spend / ad.leads) : "—"}</td>
+                      <td className="px-3 py-3.5 text-right text-os-text font-bold text-sm"><LeadCell row={ad} /></td>
+                      <td className="px-3 py-3.5 text-right text-os-text/80 font-medium"><CplCell row={ad} /></td>
                       <td className="px-3 py-3.5 text-right">
-                        {ad.convRate > 0 ? (
+                        {hasPancake && ad.convRate > 0 ? (
                           <span className="text-[10px] px-2 py-1 rounded-lg bg-os-lime/10 text-os-lime border border-os-lime/20 font-bold">{pct(ad.convRate)}</span>
                         ) : <span className="text-os-muted/30 text-xs">—</span>}
                       </td>
@@ -479,9 +496,11 @@ export default function PageDetailPage() {
                   <td className="px-3 py-4 text-right font-medium text-os-text/80 text-[11px]">
                     avg {thb(sortedAds.reduce((s, a) => s + a.spend, 0) / Math.max(sortedAds.reduce((s, a) => s + a.inbox, 0), 1))}
                   </td>
-                  <td className="px-3 py-4 text-right font-bold text-os-text text-sm">{sortedAds.reduce((s, a) => s + a.leads, 0)}</td>
+                  <td className="px-3 py-4 text-right font-bold text-os-text text-sm">
+                    {hasPancake ? sortedAds.reduce((s, a) => s + a.leads, 0) : <span className="text-[11px] font-medium text-amber-300">ไม่มีลีด</span>}
+                  </td>
                   <td className="px-3 py-4 text-right font-medium text-os-text/80 text-[11px]">
-                    avg {thb(sortedAds.reduce((s, a) => s + a.spend, 0) / Math.max(sortedAds.reduce((s, a) => s + a.leads, 0), 1))}
+                    {hasPancake && sortedAds.some(a => a.leads > 0) ? `avg ${thb(sortedAds.reduce((s, a) => s + a.spend, 0) / Math.max(sortedAds.reduce((s, a) => s + a.leads, 0), 1))}` : "—"}
                   </td>
                   <td className="px-3 py-4"></td>
                 </tr>
@@ -517,9 +536,9 @@ export default function PageDetailPage() {
                     { key: "spend" as AdSort, label: "Spent" },
                     { key: "inbox" as AdSort, label: "Inbox" },
                     { key: "cpi" as AdSort, label: "CPI" },
-                    { key: "leads" as AdSort, label: "Lead" },
-                    { key: "cpi" as AdSort, label: "CPL", sortKey: "leads" as AdSort },
-                    { key: "leads" as AdSort, label: "%Lead/Inbox", sortKey: "leads" as AdSort },
+                    { key: "leads" as AdSort, label: "ลีด" },
+                    { key: "cpi" as AdSort, label: "฿/ลีด", sortKey: "leads" as AdSort },
+                    { key: "leads" as AdSort, label: "ลีด/แชท", sortKey: "leads" as AdSort },
                   ].map(col => (
                     <th key={col.label}
                       onClick={() => setAdSort(col.sortKey ?? col.key)}
@@ -593,10 +612,10 @@ export default function PageDetailPage() {
                       <td className="px-3 py-3 text-right font-bold text-os-text text-sm">{thb(ad.spend)}</td>
                       <td className="px-3 py-3 text-right font-bold text-os-text text-sm">{ad.inbox}</td>
                       <td className="px-3 py-3 text-right"><span className={cpiColor}>{thb(ad.cpi)}</span></td>
-                      <td className="px-3 py-3 text-right text-os-text font-bold text-sm">{ad.leads || "—"}</td>
-                      <td className="px-3 py-3 text-right text-os-text/80 font-medium">{ad.leads > 0 ? thb(ad.spend / ad.leads) : "—"}</td>
+                      <td className="px-3 py-3 text-right text-os-text font-bold text-sm"><LeadCell row={ad} /></td>
+                      <td className="px-3 py-3 text-right text-os-text/80 font-medium"><CplCell row={ad} /></td>
                       <td className="px-3 py-3 text-right">
-                        {ad.convRate > 0 ? (
+                        {hasPancake && ad.convRate > 0 ? (
                           <span className="text-[10px] px-2 py-1 rounded-lg bg-os-lime/10 text-os-lime font-bold border border-os-lime/20">{pct(ad.convRate)}</span>
                         ) : <span className="text-os-muted/30 text-xs">—</span>}
                       </td>

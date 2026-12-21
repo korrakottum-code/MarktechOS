@@ -4,6 +4,8 @@ import { prisma } from "@/lib/server/prisma";
 import { AuthenticationError, getPageAccessForCurrentUser } from "@/lib/server/allowed-pages";
 import { requireAdmin } from "@/lib/server/require-admin";
 import { fastChecks, statusOf, STATUS_RULES, type FastCheck } from "@/lib/page-status";
+import { loadLeads, sourcesJson } from "@/lib/server/leads";
+import type { LeadSourceInfo } from "@/lib/lead-source";
 
 // ── GET /api/accounts ────────────────────────────────────────────────────────
 // Health of every page we run ads for: yesterday's spend / chats / cost per chat,
@@ -23,6 +25,8 @@ export interface AccountRow {
   fast: FastCheck;                     // numbers behind flags 1–3
   ySpend: number; yInbox: number; yCpi: number | null;
   inbox28: number; inboxPrev: number; inboxPct: number | null;
+  /** Leads come from Pancake; pages without it have lead numbers of 0 and leadSource "meta". */
+  leadSource: LeadSourceInfo;
   spend28: number; leads28: number; leadsPrev: number;
   yLeads: number; yCpl: number | null;
   weeks: number[];                     // chats per day, 4 weeks oldest → newest
@@ -47,9 +51,9 @@ export async function GET() {
   const days = Array.from({ length: 28 }, (_, i) => addDays(start, i));
 
   const [rows, names, owners, admin] = await Promise.all([
-    prisma.$queryRaw<{ pageId: string; pageName: string; date: string; spend: number; inbox: number; leads: number }[]>(Prisma.sql`
+    prisma.$queryRaw<{ pageId: string; pageName: string; date: string; spend: number; inbox: number }[]>(Prisma.sql`
       SELECT "pageId", MAX("pageName") AS "pageName", date,
-        SUM(spend)::float AS spend, SUM(inbox)::float AS inbox, SUM(leads)::float AS leads
+        SUM(spend)::float AS spend, SUM(inbox)::float AS inbox
       FROM "AdsMetricDaily"
       WHERE date BETWEEN ${prevStart} AND ${end} AND "pageId" <> '' ${pageAnd}
       GROUP BY "pageId", date
@@ -60,13 +64,19 @@ export async function GET() {
   ]);
   const ownerOf = new Map(owners.map(o => [o.pageId, o.owner]));
 
+  // Leads: Pancake only (lib/lead-source). Meta's lead number is not used.
+  const lead = await loadLeads([...new Set(rows.map(r => r.pageId))], prevStart, end);
+  const leadOf = new Map<string, number>();
+  for (const l of lead.rows) leadOf.set(`${l.pageId}|${l.date}`, (leadOf.get(`${l.pageId}|${l.date}`) ?? 0) + l.leads);
+
   const nameOf = new Map(names.map(n => [n.pageId, n.pageName]));
   const byPage = new Map<string, { name: string; cur: Map<string, { spend: number; inbox: number; leads: number }>; prevInbox: number; prevLeads: number }>();
   for (const r of rows) {
     let p = byPage.get(r.pageId);
     if (!p) { p = { name: nameOf.get(r.pageId) || r.pageName || r.pageId, cur: new Map(), prevInbox: 0, prevLeads: 0 }; byPage.set(r.pageId, p); }
-    if (r.date >= start) p.cur.set(r.date, { spend: r.spend, inbox: r.inbox, leads: r.leads });
-    else { p.prevInbox += r.inbox; p.prevLeads += r.leads; }
+    const leads = leadOf.get(`${r.pageId}|${r.date}`) ?? 0;
+    if (r.date >= start) p.cur.set(r.date, { spend: r.spend, inbox: r.inbox, leads });
+    else { p.prevInbox += r.inbox; p.prevLeads += leads; }
   }
 
   const accounts: AccountRow[] = [];
@@ -75,8 +85,8 @@ export async function GET() {
     const sum = (a: number, b: number, k: "inbox" | "spend") => daily.slice(a, b).reduce((s, x) => s + x[k], 0);
     const inbox28 = sum(0, 28, "inbox"), spend28 = sum(0, 28, "spend");
     if (spend28 === 0 && p.prevInbox === 0) continue;
-    // One source per metric across the system: spend, chats and leads come from Meta;
-    // closes and queues come from Pancake.
+    // One source per metric across the system: spend and chats come from Meta;
+    // leads, closes and queues come from Pancake (pages without Pancake have no leads).
     const leads28 = days.reduce((s, d) => s + (p.cur.get(d)?.leads ?? 0), 0);
     const leadsPrev = p.prevLeads;
     const yLeads = p.cur.get(end)?.leads ?? 0;
@@ -97,6 +107,7 @@ export async function GET() {
       flags, fast, isNew,
       ySpend: y.spend, yInbox: y.inbox, yCpi: y.inbox > 0 ? y.spend / y.inbox : null,
       inbox28, inboxPrev: p.prevInbox, inboxPct, spend28, leads28, leadsPrev,
+      leadSource: lead.sources.get(pageId) ?? { source: "meta", reason: "no_pancake" },
       yLeads, yCpl: yLeads > 0 ? y.spend / yLeads : null,
       weeks, cpiPrev, cpiLast, cpiPct, daily,
     });
@@ -104,5 +115,5 @@ export async function GET() {
   const order: Record<AccountStatus, number> = { red: 0, yellow: 1, green: 2, off: 3 };
   accounts.sort((a, b) => order[a.status] - order[b.status] || (a.inboxPct ?? 999) - (b.inboxPct ?? 999));
 
-  return NextResponse.json({ end, start, prevStart, days, accounts, canEditOwners: !!admin });
+  return NextResponse.json({ end, start, prevStart, days, accounts, leadSources: sourcesJson(lead.sources), canEditOwners: !!admin });
 }
