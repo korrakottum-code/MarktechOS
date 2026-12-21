@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/server/prisma";
 import { AuthenticationError, getPageAccessForCurrentUser } from "@/lib/server/allowed-pages";
+import { loadLeads, sourcesJson } from "@/lib/server/leads";
 
 // ── GET /api/ads-data?since=YYYY-MM-DD&until=YYYY-MM-DD&pageId=xxx ───────────
 // Queries daily rows from AdsMetricDaily and aggregates per campaign.
@@ -43,6 +44,31 @@ export async function GET(req: NextRequest) {
       where,
       orderBy: [{ clinicName: "asc" }, { date: "asc" }],
     });
+
+    // ── Leads: from Pancake for pages read there, none for the others ─────
+    // Meta's own lead number is not used anywhere. Pages without Pancake show
+    // their Meta chat count instead (the UI labels it as chats, not leads).
+    let rangeFrom = since, rangeTo = until;
+    if (!rangeFrom || !rangeTo) {
+      for (const r of rows) {
+        if (!rangeFrom || r.date < rangeFrom) rangeFrom = r.date;
+        if (!rangeTo || r.date > rangeTo) rangeTo = r.date;
+      }
+    }
+    const pageIdsInData = [...new Set(rows.map(r => r.pageId).filter(Boolean))];
+    const lead = rangeFrom
+      ? await loadLeads(pageIdsInData, rangeFrom, rangeTo)
+      : { sources: new Map(), rows: [], isPancake: () => false };
+    const leadByCampaign = new Map<string, number>();
+    const leadByAd = new Map<string, number>();
+    const leadByPageDate = new Map<string, number>();
+    for (const l of lead.rows) {
+      leadByCampaign.set(l.campaignId, (leadByCampaign.get(l.campaignId) ?? 0) + l.leads);
+      leadByAd.set(l.adId, (leadByAd.get(l.adId) ?? 0) + l.leads);
+      const k = `${l.pageId}|${l.date}`;
+      leadByPageDate.set(k, (leadByPageDate.get(k) ?? 0) + l.leads);
+    }
+    const leadsOfAds = (ids: Iterable<string>) => { let n = 0; for (const id of ids) n += leadByAd.get(id) ?? 0; return n; };
 
     // ── Aggregate daily rows → 1 row per campaign ─────────────────────────
     const campaignMap = new Map<string, {
@@ -92,7 +118,11 @@ export async function GET(req: NextRequest) {
     }
 
     // ── Recalculate derived metrics ───────────────────────────────────────
-    const adsMetricsRaw = [...campaignMap.values()].map(m => ({
+    const adsMetricsRaw = [...campaignMap.values()].map(m => {
+      const pancake = lead.isPancake(m.pageId);
+      const leads = pancake ? leadByCampaign.get(m.campaignId) ?? 0 : 0;
+      const leadSpend = pancake ? m.spend : 0;
+      return {
       id:          m.campaignId,
       clinic:      m.clinic,
       pageName:    m.pageName,
@@ -102,15 +132,17 @@ export async function GET(req: NextRequest) {
       spend:       m.spend,
       inbox:       m.inbox,
       cpi:         m.inbox > 0 ? m.spend / m.inbox : 0,
-      leads:       m.leads,
-      cpl:         m.leads > 0 ? m.spend / m.leads : 0,
+      leads,
+      leadSpend,
+      leadInbox:   pancake ? m.inbox : 0,
+      cpl:         leads > 0 ? leadSpend / leads : 0,
       roas:        0,
       impressions: m.impressions,
       clicks:      m.clicks,
       ctr:         m.impressions > 0 ? (m.clicks / m.impressions) * 100 : 0,
       creative:    "",
       status:      m.status as "active" | "paused" | "ended",
-    }));
+    }; });
 
     // ── Fill missing page names from PageNameCache ────────────────────────
     // Many rows may have empty pageName or pageName = clinic (ad account name).
@@ -182,14 +214,20 @@ export async function GET(req: NextRequest) {
 
     if (pageId) {
       // Daily trend: aggregate by date
-      const trendMap = new Map<string, { date: string; spend: number; inbox: number; leads: number; impressions: number }>();
+      const pancakePage = lead.isPancake(pageId);
+      const trendMap = new Map<string, { date: string; spend: number; inbox: number; leads: number; leadSpend: number; leadInbox: number; impressions: number }>();
       for (const r of rows) {
         const e = trendMap.get(r.date);
         if (e) {
-          e.spend += r.spend; e.inbox += r.inbox; e.leads += r.leads; e.impressions += r.impressions;
+          e.spend += r.spend; e.inbox += r.inbox; e.impressions += r.impressions;
         } else {
-          trendMap.set(r.date, { date: r.date, spend: r.spend, inbox: r.inbox, leads: r.leads, impressions: r.impressions });
+          trendMap.set(r.date, { date: r.date, spend: r.spend, inbox: r.inbox, leads: 0, leadSpend: 0, leadInbox: 0, impressions: r.impressions });
         }
+      }
+      for (const e of trendMap.values()) {
+        if (!pancakePage) continue;
+        e.leads = leadByPageDate.get(`${pageId}|${e.date}`) ?? 0;
+        e.leadSpend = e.spend; e.leadInbox = e.inbox;
       }
       dailyTrend = [...trendMap.values()].sort((a, b) => a.date.localeCompare(b.date));
 
@@ -237,7 +275,10 @@ export async function GET(req: NextRequest) {
         }
       }
 
-      const formatAdRow = (a: any) => ({
+      const formatAdRow = (a: any) => {
+        const leads = pancakePage ? leadsOfAds(a.adIds ?? []) : 0;
+        const leadSpend = pancakePage ? a.spend : 0;
+        return {
         adName: a.adName,
         campaignName: a.campaignName,
         thumbnailUrl: a.thumbnailUrl,
@@ -246,17 +287,19 @@ export async function GET(req: NextRequest) {
         impressions: a.impressions,
         clicks: a.clicks,
         inbox: a.inbox,
-        leads: a.leads,
+        leads,
+        leadSpend,
+        leadInbox: pancakePage ? a.inbox : 0,
         cpi: a.inbox > 0 ? a.spend / a.inbox : 0,
-        cpl: a.leads > 0 ? a.spend / a.leads : 0,
+        cpl: leads > 0 ? leadSpend / leads : 0,
         ctr: a.impressions > 0 ? (a.clicks / a.impressions) * 100 : 0,
         likes: a.likes,
         comments: a.comments,
         shares: a.shares,
         videoViews: a.videoViews,
         adCount: a.adIds?.size ?? 1,
-        convRate: a.inbox > 0 ? (a.leads / a.inbox) * 100 : 0,
-      });
+        convRate: pancakePage && a.inbox > 0 ? (leads / a.inbox) * 100 : 0,
+      }; };
 
       adContent = [...adNameMap.values()].map(formatAdRow).sort((a, b) => b.spend - a.spend);
 
@@ -338,6 +381,39 @@ export async function GET(req: NextRequest) {
 
     // ── Global ad content (when no pageId — for main dashboard) ──────────
     if (!pageId && since && until) {
+      interface PageMetric {
+        pageName: string; pageId: string; adAccountId: string; spend: number; inbox: number;
+        leads: number; impressions: number; clicks: number; active: number; paused: number;
+        thumbnailUrl: string; adIds: Set<string>;
+      }
+      // Leads per page come from that page's ads; only Pancake pages have any.
+      const pageOut = (p: PageMetric) => {
+        const pancake = lead.isPancake(p.pageId);
+        const { adIds, ...rest } = p;
+        return {
+          ...rest,
+          leads: pancake ? leadsOfAds(adIds) : 0,
+          leadSpend: pancake ? p.spend : 0,
+          leadInbox: pancake ? p.inbox : 0,
+        };
+      };
+      const groupOut = (a: { spend: number; inbox: number; impressions: number; clicks: number; adIds: Set<string>; pageIds: Set<string>; pageMetrics: Map<string, PageMetric> }) => {
+        const pages = [...a.pageMetrics.values()].map(pageOut);
+        const leads = pages.reduce((s, p) => s + p.leads, 0);
+        const leadSpend = pages.reduce((s, p) => s + p.leadSpend, 0);
+        const leadInbox = pages.reduce((s, p) => s + p.leadInbox, 0);
+        return {
+          spend: a.spend, impressions: a.impressions, clicks: a.clicks,
+          inbox: a.inbox, leads, leadSpend, leadInbox,
+          cpi: a.inbox > 0 ? a.spend / a.inbox : 0,
+          cpl: leads > 0 ? leadSpend / leads : 0,
+          ctr: a.impressions > 0 ? (a.clicks / a.impressions) * 100 : 0,
+          adCount: a.adIds.size,
+          pageCount: a.pageIds.size,
+          convRate: leadInbox > 0 ? (leads / leadInbox) * 100 : 0,
+          pageBreakdown: pages,
+        };
+      };
       const globalAdWhere: any = { date: { gte: since, lte: until } };
       if (effectivePages) {
         globalAdWhere.pageId = { in: effectivePages };
@@ -367,7 +443,7 @@ export async function GET(req: NextRequest) {
         adName: string; thumbnailUrl: string; mediaType: string;
         spend: number; impressions: number; clicks: number; inbox: number;
         leads: number; adIds: Set<string>; pageIds: Set<string>;
-        pageMetrics: Map<string, { pageName: string; pageId: string; adAccountId: string; spend: number; inbox: number; leads: number; impressions: number; clicks: number; active: number; paused: number; thumbnailUrl: string }>;
+        pageMetrics: Map<string, PageMetric>;
       }>();
 
       for (const ad of globalAdRows) {
@@ -379,7 +455,7 @@ export async function GET(req: NextRequest) {
 
         if (e) {
           e.spend += ad.spend; e.impressions += ad.impressions; e.clicks += ad.clicks;
-          e.inbox += ad.inbox; e.leads += ad.leads;
+          e.inbox += ad.inbox;
           e.adIds.add(ad.adId); e.pageIds.add(ad.pageId);
           // Keep the first thumbnail (data is sorted by spend DESC, so first = highest spend ad)
           if (!e.thumbnailUrl && ad.thumbnailUrl) {
@@ -390,14 +466,14 @@ export async function GET(req: NextRequest) {
           const pm = e.pageMetrics.get(ad.pageId);
           if (pm) {
             pm.spend += ad.spend; pm.impressions += ad.impressions; pm.clicks += ad.clicks;
-            pm.inbox += ad.inbox; pm.leads += ad.leads;
+            pm.inbox += ad.inbox; pm.adIds.add(ad.adId);
             pm.active += isActive; pm.paused += isPaused;
             // Keep first thumbnail (highest spend ad's thumbnail)
             if (!pm.thumbnailUrl && ad.thumbnailUrl) {
                pm.thumbnailUrl = ad.thumbnailUrl;
             }
           } else {
-            e.pageMetrics.set(ad.pageId, { pageName: pn, pageId: ad.pageId, adAccountId: ad.adAccountId, spend: ad.spend, impressions: ad.impressions, clicks: ad.clicks, inbox: ad.inbox, leads: ad.leads, active: isActive, paused: isPaused, thumbnailUrl: ad.thumbnailUrl || "" });
+            e.pageMetrics.set(ad.pageId, { pageName: pn, pageId: ad.pageId, adAccountId: ad.adAccountId, spend: ad.spend, impressions: ad.impressions, clicks: ad.clicks, inbox: ad.inbox, leads: 0, active: isActive, paused: isPaused, thumbnailUrl: ad.thumbnailUrl || "", adIds: new Set([ad.adId]) });
           }
         } else {
           svcMap.set(key, {
@@ -405,7 +481,7 @@ export async function GET(req: NextRequest) {
             spend: ad.spend, impressions: ad.impressions, clicks: ad.clicks,
             inbox: ad.inbox, leads: ad.leads,
             adIds: new Set([ad.adId]), pageIds: new Set([ad.pageId]),
-            pageMetrics: new Map([[ad.pageId, { pageName: pn, pageId: ad.pageId, adAccountId: ad.adAccountId, spend: ad.spend, impressions: ad.impressions, clicks: ad.clicks, inbox: ad.inbox, leads: ad.leads, active: isActive, paused: isPaused, thumbnailUrl: ad.thumbnailUrl || "" }]])
+            pageMetrics: new Map([[ad.pageId, { pageName: pn, pageId: ad.pageId, adAccountId: ad.adAccountId, spend: ad.spend, impressions: ad.impressions, clicks: ad.clicks, inbox: ad.inbox, leads: 0, active: isActive, paused: isPaused, thumbnailUrl: ad.thumbnailUrl || "", adIds: new Set([ad.adId]) }]])
           });
         }
       }
@@ -415,15 +491,7 @@ export async function GET(req: NextRequest) {
           adName: a.adName,
           thumbnailUrl: a.thumbnailUrl,
           mediaType: a.mediaType || "",
-          spend: a.spend, impressions: a.impressions, clicks: a.clicks,
-          inbox: a.inbox, leads: a.leads,
-          cpi: a.inbox > 0 ? a.spend / a.inbox : 0,
-          cpl: a.leads > 0 ? a.spend / a.leads : 0,
-          ctr: a.impressions > 0 ? (a.clicks / a.impressions) * 100 : 0,
-          adCount: a.adIds.size,
-          pageCount: a.pageIds.size,
-          convRate: a.inbox > 0 ? (a.leads / a.inbox) * 100 : 0,
-          pageBreakdown: [...a.pageMetrics.values()],
+          ...groupOut(a),
         }))
         .sort((a, b) => b.spend - a.spend);
       // Group by unique creative — perceptualHash > imageHash > URL pathname
@@ -450,7 +518,7 @@ export async function GET(req: NextRequest) {
         adNames: Set<string>; thumbnailUrl: string; mediaType: string;
         spend: number; impressions: number; clicks: number; inbox: number;
         leads: number; adIds: Set<string>; pageIds: Set<string>; pageNamesSet: Set<string>;
-        pageMetrics: Map<string, { pageName: string; pageId: string; adAccountId: string; spend: number; inbox: number; leads: number; impressions: number; clicks: number; active: number; paused: number; thumbnailUrl: string }>;
+        pageMetrics: Map<string, PageMetric>;
       }>();
 
       for (const ad of globalAdRows) {
@@ -464,7 +532,7 @@ export async function GET(req: NextRequest) {
 
         if (e) {
           e.spend += ad.spend; e.impressions += ad.impressions; e.clicks += ad.clicks;
-          e.inbox += ad.inbox; e.leads += ad.leads;
+          e.inbox += ad.inbox;
           e.adNames.add(ad.adName || ad.adId); e.adIds.add(ad.adId); e.pageIds.add(ad.pageId);
           if (!e.mediaType && ad.mediaType) e.mediaType = ad.mediaType;
           // Keep best quality thumbnail URL for this group
@@ -474,11 +542,11 @@ export async function GET(req: NextRequest) {
           e.pageNamesSet.add(pn);
           const pm = e.pageMetrics.get(ad.pageId);
           if (pm) {
-            pm.spend += ad.spend; pm.inbox += ad.inbox; pm.leads += ad.leads;
+            pm.spend += ad.spend; pm.inbox += ad.inbox; pm.adIds.add(ad.adId);
             pm.impressions += ad.impressions; pm.clicks += ad.clicks;
             pm.active += isActive; pm.paused += isPaused;
           } else {
-            e.pageMetrics.set(ad.pageId, { pageName: pn, pageId: ad.pageId, adAccountId: ad.adAccountId, spend: ad.spend, inbox: ad.inbox, leads: ad.leads, impressions: ad.impressions, clicks: ad.clicks, active: isActive, paused: isPaused, thumbnailUrl: resolvedThumb || "" });
+            e.pageMetrics.set(ad.pageId, { pageName: pn, pageId: ad.pageId, adAccountId: ad.adAccountId, spend: ad.spend, inbox: ad.inbox, leads: 0, impressions: ad.impressions, clicks: ad.clicks, active: isActive, paused: isPaused, thumbnailUrl: resolvedThumb || "", adIds: new Set([ad.adId]) });
           }
         } else {
           gThumbMap.set(key, {
@@ -488,7 +556,7 @@ export async function GET(req: NextRequest) {
             inbox: ad.inbox, leads: ad.leads,
             adIds: new Set([ad.adId]), pageIds: new Set([ad.pageId]),
             pageNamesSet: new Set([pn]),
-            pageMetrics: new Map([[ad.pageId, { pageName: pn, pageId: ad.pageId, adAccountId: ad.adAccountId, spend: ad.spend, inbox: ad.inbox, leads: ad.leads, impressions: ad.impressions, clicks: ad.clicks, active: isActive, paused: isPaused, thumbnailUrl: resolvedThumb || "" }]]),
+            pageMetrics: new Map([[ad.pageId, { pageName: pn, pageId: ad.pageId, adAccountId: ad.adAccountId, spend: ad.spend, inbox: ad.inbox, leads: 0, impressions: ad.impressions, clicks: ad.clicks, active: isActive, paused: isPaused, thumbnailUrl: resolvedThumb || "", adIds: new Set([ad.adId]) }]]),
           });
         }
       }
@@ -500,18 +568,16 @@ export async function GET(req: NextRequest) {
           adNames: [...a.adNames],
           thumbnailUrl: a.thumbnailUrl,
           mediaType: a.mediaType || "",
-          spend: a.spend, impressions: a.impressions, clicks: a.clicks,
-          inbox: a.inbox, leads: a.leads,
-          cpi: a.inbox > 0 ? a.spend / a.inbox : 0,
-          cpl: a.leads > 0 ? a.spend / a.leads : 0,
-          ctr: a.impressions > 0 ? (a.clicks / a.impressions) * 100 : 0,
-          adCount: a.adIds.size,
-          pageCount: a.pageIds.size,
           pageNames: [...a.pageNamesSet],
-          convRate: a.inbox > 0 ? (a.leads / a.inbox) * 100 : 0,
-          pageBreakdown: [...a.pageMetrics.values()]
-            .map(p => ({ ...p, cpi: p.inbox > 0 ? p.spend / p.inbox : 0 }))
-            .sort((x, y) => y.spend - x.spend),
+          ...(() => {
+            const g = groupOut(a);
+            return {
+              ...g,
+              pageBreakdown: g.pageBreakdown
+                .map(p => ({ ...p, cpi: p.inbox > 0 ? p.spend / p.inbox : 0 }))
+                .sort((x, y) => y.spend - x.spend),
+            };
+          })(),
         }))
         .sort((a, b) => b.spend - a.spend);
     }
@@ -524,6 +590,7 @@ export async function GET(req: NextRequest) {
         dateRange: { since: since || dataMinDate, until: until || dataMaxDate },
         dataAvailable: { from: dataMinDate, to: dataMaxDate },
         lastSyncedAt,
+        leadSources: sourcesJson(lead.sources),
         ...(dailyTrend ? { dailyTrend } : {}),
         ...(adContent ? { adContent } : {}),
         ...responseExtra,

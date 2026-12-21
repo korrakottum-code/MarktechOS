@@ -5,6 +5,7 @@ import Link from "next/link";
 import { thRange } from "@/lib/thai-date";
 import { ArrowDownRight, ArrowUpRight, Ban, Trophy } from "lucide-react";
 import type { AdsMetric } from "@/lib/app-data-types";
+import { LeadCell, PancakeChip } from "@/components/agency/LeadLabels";
 
 // ── The part of the ad report people actually read ──────────────────────────
 // One row of numbers, each compared with the period just before, then every
@@ -12,7 +13,8 @@ import type { AdsMetric } from "@/lib/app-data-types";
 // else (campaigns, services, all creatives) sits behind "ดูละเอียด".
 
 interface Creative { adName: string; thumbnailUrl: string; spend: number; inbox: number; leads: number; cpi: number; pageNames?: string[] }
-interface Totals { spend: number; inbox: number; leads: number }
+interface Totals { spend: number; inbox: number; leads: number; leadSpend: number; leadInbox: number }
+const zero = (): Totals => ({ spend: 0, inbox: 0, leads: 0, leadSpend: 0, leadInbox: 0 });
 
 const fmt = (n: number, d = 0) => n.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
 const baht = (n: number | null) => (n == null || !isFinite(n) ? "–" : `฿${fmt(n)}`);
@@ -23,7 +25,11 @@ const addDays = (ymd: string, n: number) => {
 };
 const daysBetween = (a: string, b: string) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86400_000) + 1;
 
-const sum = (rows: AdsMetric[]): Totals => rows.reduce((t, r) => ({ spend: t.spend + r.spend, inbox: t.inbox + r.inbox, leads: t.leads + r.leads }), { spend: 0, inbox: 0, leads: 0 });
+const addRow = (t: Totals, r: AdsMetric) => {
+  t.spend += r.spend; t.inbox += r.inbox; t.leads += r.leads;
+  t.leadSpend += r.leadSpend ?? 0; t.leadInbox += r.leadInbox ?? 0;
+};
+const sum = (rows: AdsMetric[]): Totals => { const t = zero(); rows.forEach(r => addRow(t, r)); return t; };
 
 function Delta({ v, goodUp }: { v: number | null; goodUp: boolean }) {
   if (v == null || Math.abs(v) < 0.5) return <span className="text-[12px] text-os-faint">เท่าเดิม</span>;
@@ -62,8 +68,8 @@ export default function ReportSummary({ current, creatives, since, until, pagesP
     const by = new Map<string, { pageId: string; name: string; now: Totals; before: Totals }>();
     const add = (r: AdsMetric, k: "now" | "before") => {
       let p = by.get(r.pageId);
-      if (!p) { p = { pageId: r.pageId, name: r.pageName || r.clinic, now: { spend: 0, inbox: 0, leads: 0 }, before: { spend: 0, inbox: 0, leads: 0 } }; by.set(r.pageId, p); }
-      p[k].spend += r.spend; p[k].inbox += r.inbox; p[k].leads += r.leads;
+      if (!p) { p = { pageId: r.pageId, name: r.pageName || r.clinic, now: zero(), before: zero() }; by.set(r.pageId, p); }
+      addRow(p[k], r);
     };
     current.forEach(r => add(r, "now"));
     prev?.forEach(r => add(r, "before"));
@@ -87,13 +93,19 @@ export default function ReportSummary({ current, creatives, since, until, pagesP
     .sort((a, b) => b.spend - a.spend).slice(0, 4);
 
   const cpiNow = per(now.spend, now.inbox), cpiBefore = before ? per(before.spend, before.inbox) : null;
-  const cplNow = per(now.spend, now.leads), cplBefore = before ? per(before.spend, before.leads) : null;
+  // Leads only compare fairly on pages counted from Pancake in both periods.
+  const isLead = (t: Totals) => t.leadSpend > 0 || t.leads > 0;
+  const both = pages.filter(p => isLead(p.now) && isLead(p.before));
+  const leadNowBoth = both.reduce((s, p) => s + p.now.leads, 0), leadBeforeBoth = both.reduce((s, p) => s + p.before.leads, 0);
+  const cplNowBoth = per(both.reduce((s, p) => s + p.now.leadSpend, 0), leadNowBoth);
+  const cplBeforeBoth = per(both.reduce((s, p) => s + p.before.leadSpend, 0), leadBeforeBoth);
+  const cplNow = per(now.leadSpend, now.leads);
   const kpis = [
     { label: "ใช้เงิน", value: baht(now.spend), d: change(now.spend, before?.spend ?? null), goodUp: true, neutral: true },
     { label: "แชทเข้า", value: fmt(now.inbox), d: change(now.inbox, before?.inbox ?? null), goodUp: true },
     { label: "ค่าแชท", value: baht(cpiNow), d: change(cpiNow, cpiBefore), goodUp: false },
-    { label: "ลีด", value: fmt(now.leads), d: change(now.leads, before?.leads ?? null), goodUp: true },
-    { label: "ค่าลีด", value: baht(cplNow), d: change(cplNow, cplBefore), goodUp: false },
+    { label: "ลีด", lead: true, value: fmt(now.leads), d: before ? change(leadNowBoth, leadBeforeBoth) : null, goodUp: true },
+    { label: "ค่าลีด", lead: true, value: baht(cplNow), d: before ? change(cplNowBoth, cplBeforeBoth) : null, goodUp: false },
   ];
   const card = "rounded-2xl bg-white/[0.04] px-4 py-3 ring-1 ring-white/[0.06]";
 
@@ -102,11 +114,11 @@ export default function ReportSummary({ current, creatives, since, until, pagesP
       {/* Numbers vs the period before */}
       <div className="relative overflow-hidden rounded-[20px] bg-gradient-to-br from-os-card via-os-card to-os-panel p-5 ring-1 ring-white/[0.06] sm:p-6">
         <div className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full bg-os-lime/10 blur-3xl" />
-        <p className="relative text-[12px] text-os-muted">ตัวเลขเล็กใต้แต่ละช่อง = เปลี่ยนไปเท่าไหร่ เทียบกับ {len} วันก่อนหน้า ({thRange(prevSince, prevUntil)}) · สีเขียว = ดีขึ้น สีแดง = แย่ลง</p>
+        <p className="relative text-[12px] text-os-muted">ตัวเลขเล็กใต้แต่ละช่อง = เปลี่ยนไปเท่าไหร่ เทียบกับ {len} วันก่อนหน้า ({thRange(prevSince, prevUntil)}) · สีเขียว = ดีขึ้น สีแดง = แย่ลง · ลีดและค่าลีดนับเฉพาะเพจที่มี Pancake และเทียบเฉพาะเพจที่นับจาก Pancake ทั้งสองช่วง</p>
         <div className="relative mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
           {kpis.map(k => (
             <div key={k.label} className={card}>
-              <p className="text-[12px] text-os-muted">{k.label}</p>
+              <p className="flex items-center gap-1.5 text-[12px] text-os-muted">{k.label}{"lead" in k && <PancakeChip short />}</p>
               <p className="mt-1 whitespace-nowrap text-[22px] font-bold tracking-tight text-os-text">{k.value}</p>
               <div className="mt-0.5 h-4">{before ? (k.neutral ? <span className="text-[12px] text-os-faint">{k.d == null ? "–" : `${k.d >= 0 ? "+" : ""}${fmt(k.d)}%`}</span> : <Delta v={k.d} goodUp={k.goodUp} />) : <span className="text-[12px] text-os-faint">กำลังเทียบ…</span>}</div>
             </div>
@@ -130,7 +142,7 @@ export default function ReportSummary({ current, creatives, since, until, pagesP
                 <th className="px-3 py-2 text-right font-medium">แชทเปลี่ยน</th>
                 <th className="px-3 py-2 text-right font-medium">ค่าแชท</th>
                 <th className="px-3 py-2 text-right font-medium">ค่าแชทเปลี่ยน</th>
-                <th className="hidden sm:table-cell px-5 py-2 text-right font-medium">ลีด</th>
+                <th className="hidden sm:table-cell px-5 py-2 text-right font-medium">ลีด <span className="font-normal text-emerald-300">Pancake</span> / <span className="font-normal text-amber-300">แชท Meta</span></th>
               </tr>
             </thead>
             <tbody>
@@ -147,7 +159,7 @@ export default function ReportSummary({ current, creatives, since, until, pagesP
                   <td className="px-3 py-2.5 text-right">{prev ? <Delta v={p.chatCh} goodUp /> : null}</td>
                   <td className="px-3 py-2.5 text-right font-semibold text-os-text">{p.now.inbox ? baht(p.cpi) : p.now.spend ? <span className="text-rose-300">ไม่มีแชท</span> : "–"}</td>
                   <td className="px-3 py-2.5 text-right">{prev ? <Delta v={p.cpiCh} goodUp={false} /> : null}</td>
-                  <td className="hidden sm:table-cell px-5 py-2.5 text-right text-os-muted">{fmt(p.now.leads)}</td>
+                  <td className="hidden sm:table-cell px-5 py-2.5 text-right text-os-muted"><LeadCell row={p.now} /></td>
                 </tr>
               ))}
               {pages.length === 0 && <tr><td colSpan={7} className="px-5 py-8 text-center text-os-muted">ไม่มีแอดวิ่งในช่วงนี้</td></tr>}

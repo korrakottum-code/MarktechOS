@@ -4,6 +4,9 @@ import { useEffect, useMemo, useState } from "react";
 import { useMyName } from "@/lib/use-my-name";
 import Link from "next/link";
 import { FLAG_LABELS } from "@/lib/page-status";
+import type { LeadSourceInfo } from "@/lib/lead-source";
+import { REASON_TEXT } from "@/lib/lead-source";
+import { LeadSourceNote, MetaChip, PancakeChip } from "@/components/agency/LeadLabels";
 import { ArrowDownRight, ArrowUpRight, Check, ChevronDown, ChevronUp, Gauge, Info, Loader2, Pencil, Search, UserRound, X } from "lucide-react";
 
 // ── Types (mirror /api/accounts) ─────────────────────────────────────────────
@@ -15,13 +18,15 @@ interface Account {
   fast: { base: Day; recent: Day; y: Day };
   ySpend: number; yInbox: number; yCpi: number | null;
   inbox28: number; inboxPrev: number; inboxPct: number | null;
+  leadSource: LeadSourceInfo;
   spend28: number; leads28: number; leadsPrev: number;
   yLeads: number; yCpl: number | null;
   weeks: number[];
   cpiPrev: number | null; cpiLast: number | null; cpiPct: number | null;
   daily: { inbox: number; spend: number }[];
 }
-interface AccountsData { end: string; start: string; days: string[]; accounts: Account[]; canEditOwners: boolean }
+interface AccountsData { end: string; start: string; days: string[]; accounts: Account[]; leadSources: Record<string, LeadSourceInfo>; canEditOwners: boolean }
+const hasPancake = (a: Account) => a.leadSource?.source === "pancake";
 
 const fmt = (n: number, d = 0) => n.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
 const baht = (n: number | null, d = 0) => (n == null ? "–" : `฿${fmt(n, d)}`);
@@ -137,7 +142,7 @@ const SORTS: { k: SortKey; label: string; first: 1 | -1 }[] = [
 ];
 // Spend with no chats counts as the most expensive cost per chat, so it is not hidden at the bottom.
 const sortVal = (a: Account, k: SortKey): number | string | null =>
-  k === "name" ? a.pageName : k === "inbox" ? a.yInbox : k === "cpi" ? (a.yCpi ?? (a.ySpend > 0 ? Infinity : null)) : k === "leads" ? a.yLeads : k === "pct" ? a.inboxPct : null;
+  k === "name" ? a.pageName : k === "inbox" ? a.yInbox : k === "cpi" ? (a.yCpi ?? (a.ySpend > 0 ? Infinity : null)) : k === "leads" ? (hasPancake(a) ? a.yLeads : null) : k === "pct" ? a.inboxPct : null;
 
 // Short names for the 4 rules, shown on a row only when the page breaks them.
 const CRITERIA_SHORT = FLAG_LABELS;
@@ -164,6 +169,10 @@ function AccountRow({ a, days, canEdit, known, onOwner }: { a: Account; days: st
   const [open, setOpen] = useState(false);
   const st = STATUS[a.status];
   const why = CRITERIA_SHORT.filter((_, i) => a.flags[i]);
+  // Pages without Pancake have no lead number: show their Meta chats, labelled, never as leads.
+  const lead = hasPancake(a)
+    ? <b className="text-os-lime">{fmt(a.yLeads)}</b>
+    : <span className="inline-flex items-center gap-1" title={REASON_TEXT[a.leadSource?.reason ?? "no_pancake"]}><span className="font-semibold text-amber-300/90">{fmt(a.yInbox)}</span><MetaChip short /></span>;
   const cpi = <span className={`inline-block rounded-md px-1.5 font-semibold ${cpiTone(a.yCpi)}`}>{a.yCpi == null ? (a.ySpend > 0 ? "ไม่มีแชท" : "ไม่ได้ยิง") : baht(a.yCpi)}</span>;
   return (
     <div className={`border-t border-white/[0.05] first:border-t-0 ${open ? "bg-white/[0.02]" : ""}`}>
@@ -181,13 +190,13 @@ function AccountRow({ a, days, canEdit, known, onOwner }: { a: Account; days: st
         <span className="col-span-2 flex flex-wrap items-center gap-x-3 gap-y-1 pl-[22px] text-[12px] text-os-muted lg:hidden">
           <span>แชท <b className="text-os-text">{fmt(a.yInbox)}</b></span>
           <span className="text-[12px]">{cpi}</span>
-          <span>ลีด <b className="text-os-lime">{fmt(a.yLeads)}</b></span>
+          <span className="inline-flex items-center gap-1">{hasPancake(a) ? "ลีด" : ""} {lead}</span>
           <span>28 วัน {fmt(a.inbox28)} แชท <Pct a={a} /></span>
         </span>
         {/* Desktop columns */}
         <span className="hidden text-right text-[14px] font-semibold text-os-text lg:block">{fmt(a.yInbox)}</span>
         <span className="hidden text-right text-[13px] lg:block">{cpi}</span>
-        <span className="hidden text-right text-[14px] font-semibold text-os-lime lg:block">{fmt(a.yLeads)}</span>
+        <span className="hidden text-right text-[14px] font-semibold lg:block">{lead}</span>
         <span className="hidden text-right text-[13px] lg:block"><span className="mr-1.5 text-os-text">{fmt(a.inbox28)}</span><Pct a={a} /></span>
         <span className={`col-span-2 flex flex-wrap gap-1 pl-[22px] lg:col-span-1 lg:pl-0 ${why.length ? "" : "hidden lg:flex"}`}>
           {why.map(w => <span key={w} className="rounded-full bg-rose-400/15 px-2 py-0.5 text-[11px] font-medium text-rose-300">{w}</span>)}
@@ -213,10 +222,14 @@ function AccountDetail({ a, days, canEdit, known, onOwner }: { a: Account; days:
         </div>
         <div className="grid grid-cols-2 gap-2">
           <div className="rounded-xl bg-white/[0.03] px-3 py-2"><p className="text-[11px] text-os-faint">งบเมื่อวาน</p><p className="text-[14px] font-semibold text-os-text">{baht(a.ySpend)}</p></div>
-          <div className="rounded-xl bg-white/[0.03] px-3 py-2"><p className="text-[11px] text-os-faint">ค่าลีดเมื่อวาน</p><p className="text-[14px] font-semibold text-os-text">{baht(a.yCpl)}</p></div>
+          <div className="rounded-xl bg-white/[0.03] px-3 py-2"><p className="text-[11px] text-os-faint">ค่าลีดเมื่อวาน</p><p className="text-[14px] font-semibold text-os-text">{hasPancake(a) ? baht(a.yCpl) : "ไม่มี"}</p></div>
         </div>
+        <p className="flex flex-wrap items-center gap-1.5">
+          {hasPancake(a) ? <PancakeChip /> : <MetaChip />}
+          <span>{hasPancake(a) ? "ลีด = แชทจากแอดที่ลูกค้าให้เบอร์ นับจาก Pancake" : `${REASON_TEXT[a.leadSource?.reason ?? "no_pancake"]} จึงไม่มีตัวเลขลีด ช่องลีดแสดงแชทจาก Meta แทน`}</span>
+        </p>
         <p>3 วันล่าสุด {fmt(a.fast.recent.inbox, 1)} แชท/วัน · {baht(a.fast.recent.cpi)} เทียบ 7 วันก่อน {fmt(a.fast.base.inbox, 1)} · {baht(a.fast.base.cpi)}</p>
-        <p>ลีด 28 วัน {fmt(a.leads28)}{a.leads28 > 0 && ` · ${baht(a.spend28 / a.leads28)}/ลีด`}{a.inbox28 > 0 && ` · ${fmt((a.leads28 / a.inbox28) * 100)}% ของแชท`}</p>
+        {hasPancake(a) && <p>ลีด 28 วัน {fmt(a.leads28)}{a.leads28 > 0 && ` · ${baht(a.spend28 / a.leads28)}/ลีด`}{a.inbox28 > 0 && ` · ${fmt((a.leads28 / a.inbox28) * 100)}% ของแชท`}</p>}
         <div className="flex flex-wrap gap-1.5">
           {CRITERIA.map((c, i) => (
             <span key={c} className={`rounded-full px-2.5 py-0.5 text-[11px] ${a.flags[i] ? "bg-rose-400/15 font-semibold text-rose-300" : "bg-white/[0.04] text-os-faint"}`}>{i + 1}. {c}</span>
@@ -287,8 +300,10 @@ export default function AccountsPage() {
     const cur = old.reduce((s, a) => s + a.inbox28, 0), prev = old.reduce((s, a) => s + a.inboxPrev, 0);
     const n: Record<Status, number> = { red: 0, yellow: 0, green: 0, off: 0 };
     for (const a of inGroup) n[a.status]++;
-    const yl = inGroup.reduce((s, a) => s + a.yLeads, 0);
-    return { ys, yi, yl, cpl: yl ? ys / yl : null, cpi: yi ? ys / yi : null, in28: inGroup.reduce((s, a) => s + a.inbox28, 0), pct: prev ? (cur / prev - 1) * 100 : null, n };
+    // Leads and ฿/lead only over pages with Pancake; their chats/spend are the base.
+    const lp = inGroup.filter(hasPancake);
+    const yl = lp.reduce((s, a) => s + a.yLeads, 0), yls = lp.reduce((s, a) => s + a.ySpend, 0);
+    return { ys, yi, yl, lp: lp.length, cpl: yl ? yls / yl : null, cpi: yi ? ys / yi : null, in28: inGroup.reduce((s, a) => s + a.inbox28, 0), pct: prev ? (cur / prev - 1) * 100 : null, n };
   }, [inGroup]);
 
   const seg = (on: boolean) => `rounded-xl px-3.5 py-2 text-[13px] font-medium transition ${on ? "bg-os-lime text-os-bg" : "text-os-muted hover:text-os-text"}`;
@@ -308,11 +323,11 @@ export default function AccountsPage() {
             {[
               { k: "งบเมื่อวาน", v: baht(t.ys) },
               { k: "แชทเมื่อวาน", v: fmt(t.yi), sub: t.cpi != null ? `${baht(t.cpi)} ต่อแชท` : "" },
-              { k: "ลีดเมื่อวาน", v: fmt(t.yl), sub: t.cpl != null ? `${baht(t.cpl)} ต่อลีด` : "" },
+              { k: "ลีดเมื่อวาน", lead: true, v: fmt(t.yl), sub: `${t.cpl != null ? `${baht(t.cpl)} ต่อลีด · ` : ""}นับ ${t.lp} จาก ${inGroup.length} เพจ` },
               { k: "แชท 28 วัน", v: fmt(t.in28), sub: t.pct != null ? `${signed(t.pct)} เทียบ 28 วันก่อน` : "" },
             ].map(x => (
               <div key={x.k} className="rounded-2xl bg-white/[0.04] px-4 py-3 ring-1 ring-white/[0.06]">
-                <p className="text-[12px] text-os-muted">{x.k}</p>
+                <p className="flex items-center gap-1.5 text-[12px] text-os-muted">{x.k}{"lead" in x && <PancakeChip short />}</p>
                 <p className="mt-1 text-[26px] font-bold leading-none text-os-text">{x.v}</p>
                 {x.sub && <p className="mt-1.5 text-[11px] text-os-faint">{x.sub}</p>}
               </div>
@@ -333,6 +348,15 @@ export default function AccountsPage() {
           </div>
         </div>
       </div>
+
+      {data && (
+        <LeadSourceNote sources={data.leadSources ?? {}} pages={inGroup.map(a => ({ pageId: a.pageId, pageName: a.pageName }))}
+          totals={{
+            spend: t.ys, inbox: t.yi, leads: t.yl,
+            leadSpend: inGroup.filter(hasPancake).reduce((s, a) => s + a.ySpend, 0),
+            leadInbox: inGroup.filter(hasPancake).reduce((s, a) => s + a.yInbox, 0),
+          }} period="เมื่อวาน" />
+      )}
 
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
         <div className="flex w-fit flex-wrap gap-1 rounded-2xl bg-white/[0.03] p-1 ring-1 ring-white/[0.06]">
@@ -380,7 +404,7 @@ export default function AccountsPage() {
             <SortHead k="name" label="เพจ · ผู้ดูแล" sort={sort} onSort={sortBy} />
             <SortHead k="inbox" label="แชทเมื่อวาน" sort={sort} onSort={sortBy} right />
             <SortHead k="cpi" label="ค่าแชทเมื่อวาน" sort={sort} onSort={sortBy} right />
-            <SortHead k="leads" label="ลีดเมื่อวาน" sort={sort} onSort={sortBy} right />
+            <SortHead k="leads" label="ลีดเมื่อวาน (Pancake)" sort={sort} onSort={sortBy} right />
             <SortHead k="pct" label="แชท 28 วัน · เทียบ 28 วันก่อน" sort={sort} onSort={sortBy} right />
             <SortHead k="status" label="ทำไมต้องดู" sort={sort} onSort={sortBy} />
             <span />
@@ -400,7 +424,7 @@ export default function AccountsPage() {
           <p><b>1</b> แชทต่อวันลด 20% ขึ้นไป · <b>2</b> ค่าแชทแพงขึ้น 25% ขึ้นไป · <b>3</b> เมื่อวานแชทน้อยกว่าปกติ 40% ขึ้นไป หรือค่าแชทแพงกว่าปกติ 50% ขึ้นไป หรือใช้เงินแต่ไม่ได้แชทเลย · <b>4</b> แชท 28 วันลด 15% ขึ้นไปเทียบ 28 วันก่อน</p>
           <p>ติดข้อ 1–3 ตั้งแต่ 2 ข้อ = วิกฤต (ระบบสร้างงานในหน้างานวันนี้ให้เอง) · ติด 1 ข้อ หรือติดแค่ข้อ 4 = เฝ้าระวัง</p>
           <p>ค่าแชทเมื่อวาน: เขียวต่ำกว่า ฿150 · เหลือง ฿150–200 · แดงเกิน ฿200 · เส้นหนาในกราฟ = เฉลี่ย 7 วัน (เขียวขึ้น แดงลง)</p>
-          <p>ที่มาของตัวเลข (เหมือนกันทุกหน้า): งบ แชท และลีด มาจาก Meta · ปิดและคิว มาจากแชทใน Pancake</p>
+          <p>ที่มาของตัวเลข (เหมือนกันทุกหน้า): งบและแชท มาจาก Meta · ลีด ปิด และคิว มาจากแชทใน Pancake · เพจที่ไม่มี Pancake ไม่มีตัวเลขลีด ช่องลีดจะแสดงแชทจาก Meta สีส้มแทน</p>
         </div>
       </details>
     </div>

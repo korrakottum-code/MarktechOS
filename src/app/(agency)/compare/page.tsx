@@ -5,10 +5,12 @@ import { Suspense, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { AlertTriangle, ArrowRightLeft, CheckCircle2, Info, Loader2, MessageCircle } from "lucide-react";
 import MarkTechDatePicker from "@/components/ui/DatePicker";
+import type { LeadSourceInfo } from "@/lib/lead-source";
+import { LeadSourceNote, MetaChip } from "@/components/agency/LeadLabels";
 
 // ── Types (mirror /api/compare) ──────────────────────────────────────────────
 interface Metrics {
-  spend: number; inbox: number; leads: number; chats: number; closes: number;
+  spend: number; inbox: number; leads: number; leadSpend: number; leadInbox: number; chats: number; closes: number;
   queues: number; pending: number; newChats: number; closes1h: number; chatSpend: number;
 }
 interface Row { key: string; cur: Metrics; prev: Metrics; pageName?: string; chatSource?: string; service?: string; price?: number | null }
@@ -25,6 +27,7 @@ interface CompareData {
   hours: { hour: number; chats: number; closes: number; closes1h: number }[];
   medianMinutesToClose: number | null;
   chatCoverage: Record<string, { syncedThrough: string; complete: boolean; error: string }>;
+  leadSources?: Record<string, LeadSourceInfo>;
   excluded: { cur: { spend: number; inbox: number }; prev: { spend: number; inbox: number }; campaigns: { name: string; kind: string; spend: number }[] };
   unknownAds: UnknownAd[];
   mappedAds: { nameKey: string; service: string; price: number | null; exclude: boolean }[];
@@ -46,7 +49,8 @@ const COLS: Col[] = [
   { label: "งบ", get: m => m.spend, fmt: thb, better: "none" },
   { label: "แชท", get: m => m.inbox, fmt: n => num(n), better: "up" },
   { label: "฿/แชท", get: m => div(m.spend, m.inbox), fmt: thb, better: "down" },
-  { label: "฿/ลีด", get: m => div(m.spend, m.leads), fmt: thb, better: "down" },
+  { label: "ลีด", get: m => (m.leadSpend > 0 || m.leads > 0 ? m.leads : NaN), fmt: n => num(n), better: "up" },
+  { label: "฿/ลีด", get: m => div(m.leadSpend, m.leads), fmt: thb, better: "down" },
   { label: "%ปิด", get: m => div(m.closes, m.chats), fmt: pct, better: "up", chat: true, pts: true },
   { label: "฿/ปิด", get: m => div(m.chatSpend, m.closes), fmt: thb, better: "down", chat: true },
 ];
@@ -54,7 +58,7 @@ const COLS: Col[] = [
 const KPI_GROUPS = [
   { key: "spend", title: "งบ", box: "border-amber-500/25 bg-amber-500/5", text: "text-amber-300", dot: "bg-amber-400" },
   { key: "chat", title: "แชท", box: "border-sky-500/25 bg-white/[0.04]", text: "text-sky-300", dot: "bg-sky-400" },
-  { key: "lead", title: "ลีด", box: "border-violet-500/25 bg-violet-500/5", text: "text-violet-300", dot: "bg-violet-400" },
+  { key: "lead", title: "ลีด (Pancake: แชทที่ลูกค้าให้เบอร์)", box: "border-violet-500/25 bg-violet-500/5", text: "text-violet-300", dot: "bg-violet-400" },
   { key: "close", title: "คิว / ปิด (Pancake)", box: "border-os-lime/25 bg-os-lime/5", text: "text-emerald-300", dot: "bg-emerald-400" },
 ];
 
@@ -131,6 +135,7 @@ function Table({ rows, days, kind, showChat }: { rows: Row[]; days: { cur: numbe
             <tr key={r.key} className="border-b border-border/50 hover:bg-os-raised">
               <td className="px-3 py-2.5 align-top">
                 <div className="text-sm font-semibold text-os-text max-w-[260px] truncate" title={r.pageName ?? r.key}>{r.pageName ?? r.key}</div>
+                {kind === "page" && r.cur.leadSpend === 0 && r.cur.leads === 0 && <div className="mt-0.5"><MetaChip short /> <span className="text-[11px] text-amber-300/80">ไม่มีลีด ดูแชทแทน</span></div>}
                 {kind === "price" && r.service && r.service !== r.key && <div className="text-[13px] text-os-muted">{r.service}</div>}
               </td>
               {cols.map(c => <Cell key={c.label} col={c} row={r} days={days} />)}
@@ -312,7 +317,7 @@ function CompareContent() {
     { g: "chat", label: "แชท", c: ov.cur.inbox, p: ov.prev.inbox, f: (n: number) => num(n), b: "up" as Better },
     { g: "chat", label: "฿/แชท", c: div(ov.cur.spend, ov.cur.inbox), p: div(ov.prev.spend, ov.prev.inbox), f: thb, b: "down" as Better },
     { g: "lead", label: "ลีด", c: ov.cur.leads, p: ov.prev.leads, f: (n: number) => num(n), b: "up" as Better },
-    { g: "lead", label: "฿/ลีด", c: div(ov.cur.spend, ov.cur.leads), p: div(ov.prev.spend, ov.prev.leads), f: thb, b: "down" as Better },
+    { g: "lead", label: "฿/ลีด", c: div(ov.cur.leadSpend, ov.cur.leads), p: div(ov.prev.leadSpend, ov.prev.leads), f: thb, b: "down" as Better },
     ...(hasChat ? [
       { g: "close", label: "คิว", c: co.cur.queues, p: co.prev.queues, f: (n: number) => num(n), b: "up" as Better },
       { g: "close", label: "%ปิด", c: div(co.cur.closes, co.cur.chats), p: div(co.prev.closes, co.prev.chats), f: pct, b: "up" as Better },
@@ -358,6 +363,12 @@ function CompareContent() {
               </ul>
             </details>
           )}
+
+          <div className="mb-4">
+            <LeadSourceNote sources={data.leadSources ?? {}} pages={data.byPage.filter(r => r.cur.spend > 0 || r.cur.inbox > 0).map(r => ({ pageId: r.key, pageName: r.pageName ?? r.key }))}
+              totals={ov.cur} period=" ช่วงนี้" />
+            <p className="mt-1.5 px-1 text-[12px] text-os-faint">หน้านี้นับลีดเฉพาะเพจที่อ่านจาก Pancake ครบทั้งสองช่วง เพื่อให้เทียบกันได้ เพจที่ไม่มี Pancake ดูช่อง &quot;แชท&quot; แทน</p>
+          </div>
 
           <div className={`grid grid-cols-1 sm:grid-cols-2 gap-3 mb-6 ${hasChat ? "xl:grid-cols-[1fr_2fr_2fr_3fr]" : "xl:grid-cols-[1fr_2fr_2fr]"}`}>
             {KPI_GROUPS.filter(g => kpis.some(k => k.g === g.key)).map(g => {
@@ -456,10 +467,10 @@ function CompareContent() {
 
           <div className="text-[13px] text-os-muted space-y-1 bg-os-card border border-border rounded-xl p-4">
             <p className="font-semibold text-os-muted">ข้อจำกัด</p>
-            <p>• แชท/ลีด/งบ มาจาก Meta · &quot;ปิด&quot; และ &quot;คิว&quot; นับจากข้อความในแชท Pancake (บรรทัดสรุปคิว การโอน หรือให้เบอร์แล้วแอดมินลงคิว) ยังไม่ได้เทียบกับยอดในระบบหน้าร้าน</p>
-            <p>• &quot;ลีด&quot; ของ Meta คือ lead event ไม่ใช่คิว และบางเพจไม่ได้ตั้งการติดลีด · เพจที่ไม่อยู่ใน Pancake จะไม่มีตัวเลขปิด</p>
+            <p>• แชท/งบ มาจาก Meta · &quot;ลีด&quot; = แชทจากแอดที่ลูกค้าให้เบอร์ นับจาก Pancake · &quot;ปิด&quot; และ &quot;คิว&quot; นับจากข้อความในแชท Pancake (บรรทัดสรุปคิว การโอน หรือให้เบอร์แล้วแอดมินลงคิว) ยังไม่ได้เทียบกับยอดในระบบหน้าร้าน</p>
+            <p>• เพจที่ไม่อยู่ใน Pancake (หรือ Pancake ดึงไม่ครบช่วงใดช่วงหนึ่ง) ไม่มีตัวเลขลีดและปิด ไม่ถูกนับในยอดลีดหรือ ฿/ลีด</p>
             <p>• บริการ/ราคา อ่านจากชื่อแอด ชื่อแคมเปญ หรือข้อความในแอด ถ้าไม่เจอจะอยู่ใน &quot;ไม่ระบุบริการ&quot; (ผูกเองได้ด้านบน) · บางห้องไม่มีรหัสแอด (นับเป็น &quot;ไม่มีแอด&quot;)</p>
-            <p>• แคมเปญ Lead นับแชทตามปกติ แต่ข้อเสนอดูที่ ฿/ลีด เพราะแคมเปญ opt หาคนให้ลีด · ไม่นับแคมเปญ Awareness/Engagement ที่แทบไม่มีแชท และแคมเปญสมัครงาน</p>
+            <p>• แคมเปญ Lead นับแชทตามปกติ แต่ข้อเสนอดูที่ ฿/ลีด (เพจที่มี Pancake) เพราะแคมเปญ opt หาคนให้ลีด · ไม่นับแคมเปญ Awareness/Engagement ที่แทบไม่มีแชท และแคมเปญสมัครงาน</p>
             <p>• งบและแชทเป็นยอดรวมของช่วงที่เลือก เทียบกับวันที่เดียวกันของเดือนก่อน · การคาดการณ์ใช้ประสิทธิภาพเดือนก่อน เป็นค่าประมาณ</p>
           </div>
         </div>

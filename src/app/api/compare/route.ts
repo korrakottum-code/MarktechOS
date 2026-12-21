@@ -4,11 +4,14 @@ import { prisma } from "@/lib/server/prisma";
 import { AuthenticationError, getPageAccessForCurrentUser } from "@/lib/server/allowed-pages";
 import { campaignKind, nameKey, pricePointKey, resolveService, NO_AD, UNKNOWN, type CampaignKind, type ResolvedService } from "@/lib/ad-name";
 import { todayBangkokDateStr } from "@/lib/pancake";
+import { leadSourcesFor, pancakeLeads, sourcesJson } from "@/lib/server/leads";
 
 // ── GET /api/compare?since=YYYY-MM-DD&until=YYYY-MM-DD&pages=a,b ─────────────
 // Compares a date range with the same day numbers of the previous month:
-// spend / chats / leads from Meta (AdsContentDaily) and, for pages read from
-// Pancake, chat episodes / closes / queues (ChatEpisode).
+// spend / chats from Meta (AdsContentDaily) and, for pages read from Pancake,
+// leads (chats where the customer gave a phone) and chat episodes / closes /
+// queues (ChatEpisode). Leads only count on pages read from Pancake in both
+// periods, so the two months compare the same pages (lib/lead-source).
 
 export const dynamic = "force-dynamic";
 
@@ -19,7 +22,9 @@ type Period = "cur" | "prev";
 export interface Metrics {
   spend: number;
   inbox: number;
-  leads: number;
+  leads: number;      // Pancake leads (pages with Pancake in both periods)
+  leadSpend: number;  // spend on those pages (for ฿/lead)
+  leadInbox: number;  // Meta chats on those pages (for lead %)
   chats: number;      // Pancake episodes (only pages read from Pancake)
   closes: number;
   queues: number;
@@ -29,7 +34,7 @@ export interface Metrics {
   chatSpend: number;  // spend on pages that have Pancake data (for ฿/close)
 }
 
-const zero = (): Metrics => ({ spend: 0, inbox: 0, leads: 0, chats: 0, closes: 0, queues: 0, pending: 0, newChats: 0, closes1h: 0, chatSpend: 0 });
+const zero = (): Metrics => ({ spend: 0, inbox: 0, leads: 0, leadSpend: 0, leadInbox: 0, chats: 0, closes: 0, queues: 0, pending: 0, newChats: 0, closes1h: 0, chatSpend: 0 });
 function add(a: Metrics, b: Partial<Metrics>) {
   for (const k of Object.keys(b) as (keyof Metrics)[]) a[k] += b[k] ?? 0;
 }
@@ -80,9 +85,9 @@ export async function GET(req: NextRequest) {
   const dateSql = Prisma.sql`(("date" BETWEEN ${since} AND ${until}) OR ("date" BETWEEN ${prevSince} AND ${prevUntil}))`;
 
   const [adRows, epRows, syncStates, pageNames] = await Promise.all([
-    prisma.$queryRaw<{ period: Period; pageId: string; adId: string; adName: string; campaignName: string; spend: number; inbox: bigint; leads: bigint }[]>(Prisma.sql`
+    prisma.$queryRaw<{ period: Period; pageId: string; adId: string; adName: string; campaignName: string; spend: number; inbox: bigint }[]>(Prisma.sql`
       SELECT ${periodCase} AS period, "pageId", "adId", MAX("adName") AS "adName", MAX("campaignName") AS "campaignName",
-             SUM(spend)::float8 AS spend, SUM(inbox) AS inbox, SUM(leads) AS leads
+             SUM(spend)::float8 AS spend, SUM(inbox) AS inbox
       FROM "AdsContentDaily"
       WHERE ${dateSql} AND "pageId" <> '' ${pageSql}
       GROUP BY 1, 2, 3
@@ -121,6 +126,30 @@ export async function GET(req: NextRequest) {
   const chatPageSql = completePages.length
     ? Prisma.sql`AND "pageId" IN (${Prisma.join(completePages)})`
     : Prisma.sql`AND FALSE`;
+
+  // ── Leads (Pancake) ───────────────────────────────────────────────────────
+  const adPages = [...new Set(adRows.map(r => r.pageId))];
+  const [srcCur, srcPrev] = await Promise.all([
+    leadSourcesFor(adPages, since, until),
+    leadSourcesFor(adPages, prevSince, prevUntil),
+  ]);
+  const leadPages = adPages.filter(p => srcCur.get(p)?.source === "pancake" && srcPrev.get(p)?.source === "pancake");
+  const leadPageSet = new Set(leadPages);
+  const [leadCur, leadPrev] = await Promise.all([
+    pancakeLeads(leadPages, since, until),
+    pancakeLeads(leadPages, prevSince, prevUntil),
+  ]);
+  const leadOfAd = new Map<string, number>();
+  for (const [period, rows] of [["cur", leadCur], ["prev", leadPrev]] as const) {
+    for (const l of rows) leadOfAd.set(`${period}|${l.adId}`, (leadOfAd.get(`${period}|${l.adId}`) ?? 0) + l.leads);
+  }
+  // Which pages have leads, and why the others do not (current period wins).
+  const leadSources = sourcesJson(new Map(adPages.map(p => {
+    const c = srcCur.get(p), pv = srcPrev.get(p);
+    if (leadPageSet.has(p)) return [p, c!];
+    if (c?.source !== "pancake") return [p, c ?? { source: "meta" as const, reason: "no_pancake" as const }];
+    return [p, pv ?? { source: "meta" as const, reason: "no_pancake" as const }];
+  })));
 
   // ── Which service / price each ad sells, and whether it is a sales ad ──────
   // Order: manual mapping → ad name → campaign name → ad copy (see lib/ad-name).
@@ -171,7 +200,12 @@ export async function GET(req: NextRequest) {
     lines.push({
       period: r.period, pageId: r.pageId, service: a.resolved.service, priceKey: a.priceKey,
       hasPrice: a.resolved.price !== null, lead: a.kind === "lead",
-      m: { spend, inbox: Number(r.inbox), leads: Number(r.leads), chatSpend: hasChat(r.pageId) ? spend : 0 },
+      m: {
+        spend, inbox: Number(r.inbox), chatSpend: hasChat(r.pageId) ? spend : 0,
+        ...(leadPageSet.has(r.pageId)
+          ? { leads: leadOfAd.get(`${r.period}|${r.adId}`) ?? 0, leadSpend: spend, leadInbox: Number(r.inbox) }
+          : {}),
+      },
     });
   }
   for (const r of epRows) {
@@ -294,7 +328,7 @@ export async function GET(req: NextRequest) {
     const name = page.pageName;
     if (pc.spend < 1000) continue;
     const pageCpi = pc.inbox > 0 ? pc.spend / pc.inbox : 0;
-    const pageCpl = pc.leads > 0 ? pc.spend / pc.leads : 0;
+    const pageCpl = pc.leads > 0 ? pc.leadSpend / pc.leads : 0;
     const pageCpc = pc.closes > 0 ? pc.chatSpend / pc.closes : 0;
     let unpricedSpend = 0;
     for (const r of rows) {
@@ -303,9 +337,10 @@ export async function GET(req: NextRequest) {
       const lead = r.meta?.lead === true;
       if (c.spend > 0 && !r.meta?.hasPrice) unpricedSpend += c.spend;
       const cpi = c.inbox > 0 ? c.spend / c.inbox : Infinity;
-      // Lead campaigns are optimized for people who leave a lead, so judge them by ฿/lead.
-      if (lead) {
-        const cpl = c.leads > 0 ? c.spend / c.leads : Infinity;
+      // Lead campaigns are optimized for people who leave a lead, so judge them by ฿/lead
+      // (Pancake pages only; elsewhere there is no lead number, so ฿/chat is used).
+      if (lead && pageCpl > 0) {
+        const cpl = c.leads > 0 ? c.leadSpend / c.leads : Infinity;
         if (pageCpl > 0 && c.spend >= pc.spend * 0.05 && cpl > pageCpl * 1.5) {
           flags.push({ level: "warn", pageId: page.key, pageName: name, key: r.key, impact: c.spend - c.leads * pageCpl,
             text: `${r.key} (แคมเปญ Lead): ฿/ลีด ${fmt(cpl)} สูงกว่าค่าเฉลี่ยเพจ (${fmt(pageCpl)}) เกิน 1.5 เท่า ใช้งบ ${pctOf(c.spend, pc.spend)} ของเพจ — ลดงบ ~10% หรือเปลี่ยนภาพ` });
@@ -342,9 +377,9 @@ export async function GET(req: NextRequest) {
       flags.push({ level: "info", pageId: page.key, pageName: name, impact: unpricedSpend * 0.01,
         text: `แอดที่ชื่อไม่มีราคาใช้งบ ${pctOf(unpricedSpend, pc.spend)} ของเพจ — แอด Message ควรมีราคาในภาพ และตั้งชื่อ "บริการ+ราคา" เพื่อให้วัดผลรายราคาได้` });
     }
-    if (pc.inbox >= 100 && pc.leads > 0 && pc.leads / pc.inbox < 0.05) {
+    if (pc.leadInbox >= 100 && pc.leads > 0 && pc.leads / pc.leadInbox < 0.05) {
       flags.push({ level: "info", pageId: page.key, pageName: name, impact: pc.spend * 0.05,
-        text: `แชท→ลีด แค่ ${pctOf(pc.leads, pc.inbox)} — เช็กว่าเพจนี้ตั้งการติดลีดครบหรือยัง` });
+        text: `แชท→ลีด (ลูกค้าให้เบอร์) แค่ ${pctOf(pc.leads, pc.leadInbox)} — ดูว่าแอดมินขอเบอร์ทุกแชทไหม หรือแอดดึงคนไม่ตรง` });
     }
     const pp = page.prev;
     if (pp.inbox >= 50 && pc.spend / curDays >= (pp.spend / prevDays) * 0.9 && pc.inbox / curDays < (pp.inbox / prevDays) * 0.75) {
@@ -403,6 +438,7 @@ export async function GET(req: NextRequest) {
     hours: hourRows.map(h => ({ hour: h.hour, chats: Number(h.chats), closes: Number(h.closes), closes1h: Number(h.closes1h) })),
     medianMinutesToClose: medianRow[0]?.median ?? null,
     chatCoverage: Object.fromEntries(chatPages),
+    leadSources,
     excluded: {
       cur: excluded.cur, prev: excluded.prev,
       campaigns: [...excluded.campaigns].map(([name, v]) => ({ name, ...v })).sort((a, b) => b.spend - a.spend).slice(0, 30),
